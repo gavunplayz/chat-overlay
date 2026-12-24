@@ -222,4 +222,4 @@ async function pollYouTubeChat(){
     if(result.connected&&result.live===false) $("youtube-state").textContent="Connected; waiting for a live broadcast.";
   } catch(error) { diagnosticLog("error","YouTube chat poll failed",describeError(error)); }
 }
-setInterval(pollYouTubeChat,8000);
+// YouTube polling is performed by the browser-source overlay.
