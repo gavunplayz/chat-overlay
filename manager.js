@@ -2,7 +2,7 @@ import { auth, db, app } from "./firebase.js?v=20261224-diagnostic-2";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { ref, get, set, update, push, remove, onValue, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
-const $ = id => document.getElementById(id);
+const $ = id => document.getElementById(id);\nconst API_BASE = "https://chat-overlay-api.gavunblake.workers.dev";
 const diagnosticEvents = [];
 function diagnosticLog(level, title, details) {
   const event = {time:new Date().toISOString(),level:level,title:title,details:details||{}};
@@ -59,7 +59,7 @@ onAuthStateChanged(auth,async user=>{
   $("app-panel").classList.toggle("hidden",!user);
   $("signout-button").classList.toggle("hidden",!user);
   $("account-label").textContent=user?user.email:"Not signed in";
-  if(user) { try { await loadProject(user); } catch(error) { diagnosticLog("error","Project loading failed",describeError(error)); setSaveStatus("Project load failed: "+(error.code||error.message)); } }
+  if(user) { try { await loadProject(user); await refreshTwitchStatus(); } catch(error) { diagnosticLog("error","Project loading failed",describeError(error)); setSaveStatus("Project load failed: "+(error.code||error.message)); } }
 },error=>{diagnosticLog("error","Auth state listener failed",describeError(error));status((error.code||"Auth listener error")+": "+error.message);});
 
 async function loadProject(user){
@@ -147,3 +147,40 @@ async function sendTest(platform){
 $("test-youtube").addEventListener("click",()=>sendTest("YouTube"));
 $("test-twitch").addEventListener("click",()=>sendTest("Twitch"));
 $("clear-chat").addEventListener("click",async()=>{if(projectId)await remove(ref(db,`publicOverlays/${projectId}/messages`))});
+\n
+async function apiRequest(path, options={}) {
+  if(!currentUser) throw new Error("Sign in first.");
+  const idToken=await currentUser.getIdToken();
+  const response=await fetch(API_BASE+path,{...options,headers:{"authorization":"Bearer "+idToken,"content-type":"application/json",...(options.headers||{})}});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok) throw new Error(data.error||("API request failed ("+response.status+")"));
+  return data;
+}
+async function refreshTwitchStatus(){
+  try {
+    const result=await apiRequest("/api/twitch/status");
+    $("twitch-state").textContent=result.connected?"Connected as @"+(result.account?.login||"Twitch user"):"Not connected";
+    $("connect-twitch").textContent=result.connected?"Disconnect Twitch":"Connect Twitch";
+    $("connect-twitch").dataset.connected=result.connected?"true":"false";
+  } catch(error) {
+    $("twitch-state").textContent="Backend not ready: "+error.message;
+    diagnosticLog("error","Twitch status check failed",describeError(error));
+  }
+}
+$("connect-twitch").addEventListener("click",async()=>{
+  try {
+    if($("connect-twitch").dataset.connected==="true"){
+      await apiRequest("/api/twitch/disconnect",{method:"POST",body:"{}"});
+      await refreshTwitchStatus();
+      return;
+    }
+    $("connect-twitch").disabled=true;
+    $("twitch-state").textContent="Starting secure Twitch authorization…";
+    const result=await apiRequest("/auth/twitch/start",{method:"POST",body:"{}"});
+    if(!result.url) throw new Error("Backend did not return a Twitch authorization URL.");
+    location.href=result.url;
+  } catch(error) {
+    $("twitch-state").textContent="Connection failed: "+error.message;
+    diagnosticLog("error","Twitch connection failed",describeError(error));
+  } finally { $("connect-twitch").disabled=false; }
+});
