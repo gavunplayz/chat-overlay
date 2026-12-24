@@ -15,13 +15,21 @@ let currentUser=null, projectId=null, settings={}, messageListener=null, saving=
 const defaults = {fontSize:16,maxMessages:8,duration:0,showAvatars:true,showPlatform:true,showBadges:true,messageColor:"#f4f6fb",width:520,roles:defaultRoles};
 
 function status(message){$("auth-status").textContent=message}
+function showAuthError(action,error){
+  console.error(`[Chat Overlay] Firebase Auth ${action} failed:`, {
+    code:error?.code||"unknown",
+    message:error?.message||String(error),
+    error
+  });
+  status(`${error?.code||"Authentication error"}: ${error?.message||String(error)}`);
+}
 function setSaveStatus(message){$("save-status").textContent=message}
 function safeText(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function randomId(){return crypto.randomUUID().replaceAll("-","").slice(0,20)}
 function mergeSettings(value={}){return {...defaults,...value,roles:{...defaultRoles,...(value.roles||{})}}}
 
-$("signin-button").addEventListener("click",async()=>{try{status("Signing in…");await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value)}catch(e){status(e.message)}});
-$("signup-button").addEventListener("click",async()=>{try{status("Creating account…");await createUserWithEmailAndPassword(auth,$("email").value.trim(),$("password").value)}catch(e){status(e.message)}});
+$("signin-button").addEventListener("click",async()=>{try{status("Signing in…");await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value)}catch(e){showAuthError("sign-in",e)}});
+$("signup-button").addEventListener("click",async()=>{try{status("Creating account…");await createUserWithEmailAndPassword(auth,$("email").value.trim(),$("password").value)}catch(e){showAuthError("account creation",e)}});
 $("signout-button").addEventListener("click",()=>signOut(auth));
 
 onAuthStateChanged(auth,async user=>{
