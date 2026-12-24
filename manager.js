@@ -1,8 +1,9 @@
-import { auth, db, app } from "./firebase.js?v=20261224-clean-1";
+import { auth, db } from "./firebase.js?v=20261224-clean-1";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { ref, get, set, update, push, remove, onValue, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
-const $ = id => document.getElementById(id);\nconst API_BASE = "https://chat-overlay-api.gavunblake.workers.dev";
+const $ = id => document.getElementById(id);
+const API_BASE = "https://chat-overlay-api.gavunblake.workers.dev";
 function diagnosticLog() {}
 function describeError(error) { return {name:error?.name||null,code:error?.code||null,message:error?.message||String(error)}; }
 function showAuthError(action,error) {
