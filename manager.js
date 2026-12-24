@@ -59,7 +59,7 @@ onAuthStateChanged(auth,async user=>{
   $("app-panel").classList.toggle("hidden",!user);
   $("signout-button").classList.toggle("hidden",!user);
   $("account-label").textContent=user?user.email:"Not signed in";
-  if(user) { try { await loadProject(user); await refreshTwitchStatus(); } catch(error) { diagnosticLog("error","Project loading failed",describeError(error)); setSaveStatus("Project load failed: "+(error.code||error.message)); } }
+  if(user) { try { await loadProject(user); await refreshTwitchStatus(); await refreshYouTubeStatus(); } catch(error) { diagnosticLog("error","Project loading failed",describeError(error)); setSaveStatus("Project load failed: "+(error.code||error.message)); } }
 },error=>{diagnosticLog("error","Auth state listener failed",describeError(error));status((error.code||"Auth listener error")+": "+error.message);});
 
 async function loadProject(user){
@@ -76,6 +76,7 @@ async function loadProject(user){
     await set(ref(db,`publicOverlays/${projectId}/settings`),defaults);
     projects={[projectId]:{title:"My Chat Overlay"}};
   }
+  await set(ref(db,`projectOwners/${projectId}`),user.uid);
   $("project-title").textContent=projects[projectId]?.title||"My Chat Overlay";
   const settingsSnap=await get(ref(db,`publicOverlays/${projectId}/settings`));
   settings=mergeSettings(settingsSnap.val()||{});
@@ -184,3 +185,41 @@ $("connect-twitch").addEventListener("click",async()=>{
     diagnosticLog("error","Twitch connection failed",describeError(error));
   } finally { $("connect-twitch").disabled=false; }
 });
+
+
+async function refreshYouTubeStatus(){
+  try {
+    const result=await apiRequest("/api/youtube/status");
+    $("youtube-state").textContent=result.connected?"Connected: "+(result.account?.channelTitle||"YouTube channel"):"Not connected";
+    $("connect-youtube").textContent=result.connected?"Disconnect YouTube":"Connect YouTube";
+    $("connect-youtube").dataset.connected=result.connected?"true":"false";
+  } catch(error) {
+    $("youtube-state").textContent="Backend error: "+error.message;
+    diagnosticLog("error","YouTube status check failed",describeError(error));
+  }
+}
+$("connect-youtube").addEventListener("click",async()=>{
+  try {
+    if($("connect-youtube").dataset.connected==="true"){
+      await apiRequest("/api/youtube/disconnect",{method:"POST",body:"{}"});
+      await refreshYouTubeStatus();
+      return;
+    }
+    $("connect-youtube").disabled=true;
+    $("youtube-state").textContent="Starting Google authorization…";
+    const result=await apiRequest("/auth/youtube/start",{method:"POST",body:"{}"});
+    if(!result.url) throw new Error("Backend did not return a Google authorization URL.");
+    location.href=result.url;
+  } catch(error) {
+    $("youtube-state").textContent="Connection failed: "+error.message;
+    diagnosticLog("error","YouTube connection failed",describeError(error));
+  } finally { $("connect-youtube").disabled=false; }
+});
+async function pollYouTubeChat(){
+  if(!projectId||!currentUser)return;
+  try {
+    const result=await apiRequest("/api/youtube/poll?projectId="+encodeURIComponent(projectId));
+    if(result.connected&&result.live===false) $("youtube-state").textContent="Connected; waiting for a live broadcast.";
+  } catch(error) { diagnosticLog("error","YouTube chat poll failed",describeError(error)); }
+}
+setInterval(pollYouTubeChat,8000);
