@@ -25,4 +25,6 @@ if(!projectId){error.classList.remove("hidden")}else{
   onValue(ref(db,`publicOverlays/${projectId}/settings`),snap=>{if(snap.exists()){settings={...settings,...snap.val()};draw()}else error.classList.remove("hidden")});
   onValue(ref(db,`publicOverlays/${projectId}/messages`),snap=>{allMessages=snap.val()||{};draw()});
   setInterval(draw,1000);
+  async function pollYouTube(){try{await fetch("https://chat-overlay-api.gavunblake.workers.dev/api/youtube/poll?projectId="+encodeURIComponent(projectId));}catch(e){console.warn("[Chat Overlay] YouTube poll failed",e)}}
+  pollYouTube();setInterval(pollYouTube,8000);
 }
