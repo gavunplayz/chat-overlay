@@ -140,3 +140,5 @@ async function handle(request,env) {
   return json({error:"Not found",path:url.pathname},404);
 }
 export default {async fetch(request,env){try{return await handle(request,env)}catch(error){return json({error:error.message||"Internal server error"},500)}}};
+
+// Git-connected deployment trigger: Cloudflare should publish this Worker from the main branch.
