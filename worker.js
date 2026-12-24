@@ -1,6 +1,8 @@
 const TWITCH_API = "https://api.twitch.tv/helix";
 const TWITCH_AUTH = "https://id.twitch.tv/oauth2";
 const FIREBASE_AUTH = "https://identitytoolkit.googleapis.com/v1";
+// Keep the Worker on the exact public Web API key shown in this Firebase project. This avoids stale Cloudflare dashboard variables overriding it.
+const FIREBASE_WEB_API_KEY = "AIzaSyCJXVD-K8Yske7pQHFku4PuFsdL6U5Zjzc";
 const encoder = new TextEncoder();
 
 const GOOGLE_AUTH = "https://oauth2.googleapis.com";
@@ -74,11 +76,11 @@ async function firebaseUid(request,env) {
   const auth=request.headers.get("authorization")||"";
   const idToken=auth.startsWith("Bearer ")?auth.slice(7):"";
   if(!idToken) throw new Error("Sign in to Chat Overlay first.");
-  const response=await fetch(FIREBASE_AUTH+"/accounts:lookup?key="+encodeURIComponent(env.FIREBASE_WEB_API_KEY||""),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({idToken})});
+  const response=await fetch(FIREBASE_AUTH+"/accounts:lookup?key="+encodeURIComponent(FIREBASE_WEB_API_KEY),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({idToken})});
   const result=await response.json().catch(()=>({}));
   if(!response.ok||!result.users?.[0]?.localId) {
     const firebaseMessage=result.error?.message||result.error?.errors?.[0]?.message||"No Firebase user was returned.";
-    throw new Error("Firebase token verification failed (HTTP "+response.status+"): "+firebaseMessage+". Check the Cloudflare FIREBASE_WEB_API_KEY variable matches the Firebase Web API key.");
+    throw new Error("Firebase token verification failed (HTTP "+response.status+"): "+firebaseMessage+". The Worker is using the Firebase Web API key configured in its source.");
   }
   return result.users[0].localId;
 }
