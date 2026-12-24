@@ -75,8 +75,11 @@ async function firebaseUid(request,env) {
   const idToken=auth.startsWith("Bearer ")?auth.slice(7):"";
   if(!idToken) throw new Error("Sign in to Chat Overlay first.");
   const response=await fetch(FIREBASE_AUTH+"/accounts:lookup?key="+encodeURIComponent(env.FIREBASE_WEB_API_KEY||""),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({idToken})});
-  const result=await response.json();
-  if(!response.ok||!result.users?.[0]?.localId) throw new Error("Firebase sign-in token could not be verified.");
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||!result.users?.[0]?.localId) {
+    const firebaseMessage=result.error?.message||result.error?.errors?.[0]?.message||"No Firebase user was returned.";
+    throw new Error("Firebase token verification failed (HTTP "+response.status+"): "+firebaseMessage+". Check the Cloudflare FIREBASE_WEB_API_KEY variable matches the Firebase Web API key.");
+  }
   return result.users[0].localId;
 }
 async function twitchFetch(path,token,env,method="GET",body) {
