@@ -36,6 +36,12 @@ The manager's private project index is readable/writable only by its owner. Publ
         ".write": "auth != null && auth.uid === $uid"
       }
     },
+    "projectOwners": {
+      "$projectId": {
+        ".read": false,
+        ".write": "auth != null && root.child('userProjects').child(auth.uid).child($projectId).exists()"
+      }
+    },
     "publicOverlays": {
       "$projectId": {
         "settings": {
