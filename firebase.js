@@ -14,9 +14,24 @@ const firebaseConfig = {
   appId: "1:145209402063:web:c879c95eba70a7356a8dba"
 };
 
+// Diagnostic marker: this should appear in the browser console when this file loads.
+console.info("[Chat Overlay] firebase.js loaded", {
+  configVersion: "race-racing-leauge-diagnostic-1",
+  projectId: firebaseConfig.projectId,
+  authDomain: firebaseConfig.authDomain,
+  databaseURL: firebaseConfig.databaseURL
+});
+
 // Initialize Firebase services.
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
+
+console.info("[Chat Overlay] Firebase services initialized", {
+  projectId: app.options.projectId,
+  appId: app.options.appId,
+  authInitialized: !!auth,
+  databaseInitialized: !!db
+});
 
 export { app, auth, db };
