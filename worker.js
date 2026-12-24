@@ -9,7 +9,7 @@ const encoder = new TextEncoder();
 
 const GOOGLE_AUTH = "https://oauth2.googleapis.com";
 const GOOGLE_AUTHORIZE = "https://accounts.google.com/o/oauth2/v2/auth";
-function getGoogleClientId(env) { return String(getGoogleClientId(env) || "").trim().replace(/^https?:\\/\\//i, "").replace(/\\/+$/, ""); }
+function getGoogleClientId(env) { const value=String(env.GOOGLE_CLIENT_ID || "").trim(); return value.replace("https://","").replace("http://","").replaceAll("/",""); }
 const YOUTUBE_API = "https://www.googleapis.com/youtube/v3";
 async function youtubeFetch(path, token) {
   const response=await fetch(YOUTUBE_API+path,{headers:{authorization:"Bearer "+token}});
