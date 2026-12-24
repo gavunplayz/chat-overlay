@@ -16,10 +16,12 @@ const firebaseConfig = {
 
 // Diagnostic marker: this should appear in the browser console when this file loads.
 console.info("[Chat Overlay] firebase.js loaded", {
-  configVersion: "race-racing-leauge-diagnostic-1",
+  configVersion: "2026-12-24-diagnostic-2",
   projectId: firebaseConfig.projectId,
   authDomain: firebaseConfig.authDomain,
-  databaseURL: firebaseConfig.databaseURL
+  databaseURL: firebaseConfig.databaseURL,
+  apiKeyLength: firebaseConfig.apiKey ? firebaseConfig.apiKey.length : 0,
+  apiKeyPreview: firebaseConfig.apiKey ? firebaseConfig.apiKey.slice(0, 6) + "…" + firebaseConfig.apiKey.slice(-4) : "MISSING"
 });
 
 // Initialize Firebase services.
@@ -31,7 +33,8 @@ console.info("[Chat Overlay] Firebase services initialized", {
   projectId: app.options.projectId,
   appId: app.options.appId,
   authInitialized: !!auth,
-  databaseInitialized: !!db
+  databaseInitialized: !!db,
+  appName: app.name
 });
 
 export { app, auth, db };
