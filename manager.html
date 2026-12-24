@@ -14,6 +14,14 @@
       <div class="button-row"><button id="signin-button" class="button primary">Sign in</button><button id="signup-button" class="button secondary">Create account</button></div>
       <p id="auth-status" class="status" role="status"></p>
     </section>
+    <section id="diagnostics-panel" class="panel diagnostics-panel">
+      <div class="diagnostics-heading">
+        <div><p class="eyebrow">TROUBLESHOOTING</p><h2>Firebase diagnostics</h2><p class="muted small">Shows the exact Firebase configuration loaded by this page, browser errors, and full Firebase error details.</p></div>
+        <div class="diagnostics-actions"><button id="run-diagnostics" class="button secondary">Run diagnostics</button><button id="copy-diagnostics" class="button ghost">Copy diagnostics</button></div>
+      </div>
+      <p id="diagnostics-summary" class="muted small">Waiting for diagnostics…</p>
+      <pre id="diagnostics-output" class="diagnostics-output" aria-live="polite">Starting diagnostics…</pre>
+    </section>
     <div id="app-panel" class="hidden">
       <div class="page-heading"><div><p class="eyebrow">PERSONAL DASHBOARD</p><h1>Your chat overlay</h1><p class="muted">Customize your look, then copy the browser-source URL into OBS or Streamlabs.</p></div><span class="pill green">Personal project</span></div>
       <section class="panel project-panel"><div><h2 id="project-title">My Chat Overlay</h2><p class="muted small">Your private manager settings and a unique public display URL.</p></div><div class="url-row"><input id="overlay-url" readonly aria-label="Overlay URL"><button id="copy-url" class="button secondary">Copy URL</button></div></section>
@@ -49,5 +57,5 @@
       <div class="save-row"><span id="save-status" class="muted small">Changes save automatically.</span><button id="save-settings" class="button primary">Save settings</button></div>
     </div>
   </main>
-  <script type="module" src="manager.js"></script>
+  <script type="module" src="manager.js?v=20261224-diagnostic-2"></script>
 </body></html>
