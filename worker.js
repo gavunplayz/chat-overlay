@@ -1,5 +1,6 @@
 const TWITCH_API = "https://api.twitch.tv/helix";
 const TWITCH_AUTH = "https://id.twitch.tv/oauth2";
+const TWITCH_CLIENT_ID = "qw73sxtizccnbynwsl00y3tep2v5k8";
 const FIREBASE_AUTH = "https://identitytoolkit.googleapis.com/v1";
 // Keep the Worker on the exact public Web API key shown in this Firebase project. This avoids stale Cloudflare dashboard variables overriding it.
 const FIREBASE_WEB_API_KEY = "AIzaSyCJXVD-K8Yske7pQHFku4PuFsdL6U5Zjzc";
@@ -7,6 +8,8 @@ const FIREBASE_DATABASE_URL = "https://race-racing-leauge-default-rtdb.firebasei
 const encoder = new TextEncoder();
 
 const GOOGLE_AUTH = "https://oauth2.googleapis.com";
+const GOOGLE_AUTHORIZE = "https://accounts.google.com/o/oauth2/v2/auth";
+function getGoogleClientId(env) { return String(getGoogleClientId(env) || "").trim().replace(/^https?:\\/\\//i, "").replace(/\\/+$/, ""); }
 const YOUTUBE_API = "https://www.googleapis.com/youtube/v3";
 async function youtubeFetch(path, token) {
   const response=await fetch(YOUTUBE_API+path,{headers:{authorization:"Bearer "+token}});
@@ -17,7 +20,7 @@ async function youtubeFetch(path, token) {
 async function refreshGoogleToken(env, record, uid) {
   if(record.expiresAt>Date.now()+60000) return await decryptToken(env,record.accessToken);
   const refreshToken=await decryptToken(env,record.refreshToken);
-  const response=await fetch(GOOGLE_AUTH+"/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,refresh_token:refreshToken,grant_type:"refresh_token"})});
+  const response=await fetch(GOOGLE_AUTH+"/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:getGoogleClientId(env),client_secret:env.GOOGLE_CLIENT_SECRET,refresh_token:refreshToken,grant_type:"refresh_token"})});
   const data=await response.json();
   if(!response.ok) throw new Error("Google token refresh failed: "+JSON.stringify(data));
   record.accessToken=await encryptToken(env,data.access_token);
@@ -88,7 +91,7 @@ async function firebaseUid(request,env) {
   return result.users[0].localId;
 }
 async function twitchFetch(path,token,env,method="GET",body) {
-  const response=await fetch(TWITCH_API+path,{method,headers:{"Client-Id":env.TWITCH_CLIENT_ID,"Authorization":"Bearer "+token,"content-type":"application/json"},body:body?JSON.stringify(body):undefined});
+  const response=await fetch(TWITCH_API+path,{method,headers:{"Client-Id":TWITCH_CLIENT_ID,"Authorization":"Bearer "+token,"content-type":"application/json"},body:body?JSON.stringify(body):undefined});
   const result=await response.json().catch(()=>({}));
   if(!response.ok) throw new Error("Twitch API "+response.status+": "+JSON.stringify(result));
   return result;
@@ -102,8 +105,8 @@ async function handle(request,env) {
     const uid=await firebaseUid(request,env);
     const state=base64url(crypto.getRandomValues(new Uint8Array(32)));
     await dbRequest(env,"chatOverlayPrivate/youtubeOAuthStates/"+state,{method:"PUT",body:JSON.stringify({uid,createdAt:Date.now(),expiresAt:Date.now()+600000})});
-    const params=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:env.GOOGLE_REDIRECT_URI,response_type:"code",scope:"https://www.googleapis.com/auth/youtube.readonly",access_type:"offline",prompt:"consent",state});
-    return json({url:GOOGLE_AUTH+"/o/oauth2/v2/auth?"+params.toString()});
+    const params=new URLSearchParams({client_id:getGoogleClientId(env),redirect_uri:env.GOOGLE_REDIRECT_URI,response_type:"code",scope:"https://www.googleapis.com/auth/youtube.readonly",access_type:"offline",prompt:"consent",state});
+    return json({url:GOOGLE_AUTHORIZE+"?"+params.toString()});
   }
   if(url.pathname==="/auth/youtube/callback"&&request.method==="GET") {
     const code=url.searchParams.get("code"),state=url.searchParams.get("state");
@@ -111,7 +114,7 @@ async function handle(request,env) {
     const saved=await dbRequest(env,"chatOverlayPrivate/youtubeOAuthStates/"+state);
     if(!saved||saved.expiresAt<Date.now()) return new Response("YouTube authorization state expired. Return to Chat Overlay and try again.",{status:400});
     await dbRequest(env,"chatOverlayPrivate/youtubeOAuthStates/"+state,{method:"DELETE"});
-    const response=await fetch(GOOGLE_AUTH+"/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,code,grant_type:"authorization_code",redirect_uri:env.GOOGLE_REDIRECT_URI})});
+    const response=await fetch(GOOGLE_AUTH+"/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:getGoogleClientId(env),client_secret:env.GOOGLE_CLIENT_SECRET,code,grant_type:"authorization_code",redirect_uri:env.GOOGLE_REDIRECT_URI})});
     const token=await response.json();
     if(!response.ok) return new Response("Google token exchange failed: "+JSON.stringify(token),{status:502});
     if(!token.refresh_token) return new Response("Google did not return a refresh token. Disconnect Chat Overlay in your Google Account permissions and reconnect.",{status:502});
@@ -165,7 +168,7 @@ async function handle(request,env) {
     const uid=await firebaseUid(request,env);
     const state=base64url(crypto.getRandomValues(new Uint8Array(32)));
     await dbRequest(env,"chatOverlayPrivate/oauthStates/"+state,{method:"PUT",body:JSON.stringify({uid,createdAt:Date.now(),expiresAt:Date.now()+600000})});
-    const params=new URLSearchParams({client_id:env.TWITCH_CLIENT_ID,redirect_uri:env.TWITCH_REDIRECT_URI,response_type:"code",scope:"user:read:chat",state});
+    const params=new URLSearchParams({client_id:TWITCH_CLIENT_ID,redirect_uri:env.TWITCH_REDIRECT_URI,response_type:"code",scope:"user:read:chat",state});
     return json({url:TWITCH_AUTH+"/authorize?"+params.toString()});
   }
   if(url.pathname==="/auth/twitch/callback"&&request.method==="GET") {
@@ -174,7 +177,7 @@ async function handle(request,env) {
     const saved=await dbRequest(env,"chatOverlayPrivate/oauthStates/"+state);
     if(!saved||saved.expiresAt<Date.now()) return new Response("Authorization state expired. Return to Chat Overlay and try again.",{status:400});
     await dbRequest(env,"chatOverlayPrivate/oauthStates/"+state,{method:"DELETE"});
-    const tokenResponse=await fetch(TWITCH_AUTH+"/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:env.TWITCH_CLIENT_ID,client_secret:env.TWITCH_CLIENT_SECRET,code,grant_type:"authorization_code",redirect_uri:env.TWITCH_REDIRECT_URI})});
+    const tokenResponse=await fetch(TWITCH_AUTH+"/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:TWITCH_CLIENT_ID,client_secret:env.TWITCH_CLIENT_SECRET,code,grant_type:"authorization_code",redirect_uri:env.TWITCH_REDIRECT_URI})});
     const tokenData=await tokenResponse.json();
     if(!tokenResponse.ok) return new Response("Twitch token exchange failed: "+JSON.stringify(tokenData),{status:502});
     const userData=await twitchFetch("/users",tokenData.access_token,env);
