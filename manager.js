@@ -43,13 +43,6 @@ let currentUser=null, projectId=null, settings={}, messageListener=null, saving=
 const defaults = {fontSize:16,maxMessages:8,duration:0,showAvatars:true,showPlatform:true,showBadges:true,messageColor:"#f4f6fb",width:520,roles:defaultRoles};
 
 function status(message){$("auth-status").textContent=message}
-  console.error(`[Chat Overlay] Firebase Auth ${action} failed:`, {
-    code:error?.code||"unknown",
-    message:error?.message||String(error),
-    error
-  });
-  status(`${error?.code||"Authentication error"}: ${error?.message||String(error)}`);
-}
 function setSaveStatus(message){$("save-status").textContent=message}
 function safeText(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function randomId(){return crypto.randomUUID().replaceAll("-","").slice(0,20)}
@@ -57,7 +50,7 @@ function mergeSettings(value={}){return {...defaults,...value,roles:{...defaultR
 
 $("signin-button").addEventListener("click",async()=>{diagnosticLog("info","Sign-in requested",{emailPresent:!!$("email").value.trim(),passwordPresent:!!$("password").value});try{status("Signing in…");await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);diagnosticLog("info","Sign-in succeeded",{});}catch(e){showAuthError("sign-in",e)}});
 $("signup-button").addEventListener("click",async()=>{diagnosticLog("info","Account creation requested",{emailPresent:!!$("email").value.trim(),passwordPresent:!!$("password").value});try{status("Creating account…");await createUserWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);diagnosticLog("info","Account creation succeeded",{});}catch(e){showAuthError("account creation",e)}});
-$("signout-button").addEventListener("click",()=>signOut(auth));
+$("signout-button").addEventListener("click",async()=>{try{await signOut(auth);diagnosticLog("info","Sign-out succeeded",{});}catch(error){diagnosticLog("error","Sign-out failed",describeError(error));}});
 
 onAuthStateChanged(auth,async user=>{
   diagnosticLog("info","Auth state changed",{signedIn:!!user,uidPresent:!!(user&&user.uid)});
