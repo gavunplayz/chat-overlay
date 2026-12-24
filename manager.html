@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Manager · Chat Overlay</title><link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="index.html"><span class="brand-mark small-mark">CO</span> Chat Overlay</a><div id="account-area"><span id="account-label" class="muted">Not signed in</span><button id="signout-button" class="button ghost hidden">Sign out</button></div></header>
+  <main class="manager-wrap">
+    <section id="auth-panel" class="panel auth-panel">
+      <p class="eyebrow">YOUR STREAMING WORKSPACE</p><h1>Welcome to Chat Overlay</h1>
+      <p class="muted">Sign in or create your personal account. Your overlay belongs to you and cannot be shared with other accounts.</p>
+      <div class="auth-grid"><label>Email<input id="email" type="email" autocomplete="email" placeholder="you@example.com"></label><label>Password<input id="password" type="password" autocomplete="current-password" placeholder="At least 6 characters"></label></div>
+      <div class="button-row"><button id="signin-button" class="button primary">Sign in</button><button id="signup-button" class="button secondary">Create account</button></div>
+      <p id="auth-status" class="status" role="status"></p>
+    </section>
+    <div id="app-panel" class="hidden">
+      <div class="page-heading"><div><p class="eyebrow">PERSONAL DASHBOARD</p><h1>Your chat overlay</h1><p class="muted">Customize your look, then copy the browser-source URL into OBS or Streamlabs.</p></div><span class="pill green">Personal project</span></div>
+      <section class="panel project-panel"><div><h2 id="project-title">My Chat Overlay</h2><p class="muted small">Your private manager settings and a unique public display URL.</p></div><div class="url-row"><input id="overlay-url" readonly aria-label="Overlay URL"><button id="copy-url" class="button secondary">Copy URL</button></div></section>
+      <div class="dashboard-grid">
+        <section class="panel">
+          <div class="section-title"><div><p class="eyebrow">LIVE SOURCES</p><h2>Connect platforms</h2></div><span class="pill amber">Setup required</span></div>
+          <div class="source-card"><div class="source-icon youtube">▶</div><div class="source-info"><strong>YouTube</strong><span id="youtube-state" class="muted small">Not connected</span></div><button class="button secondary" disabled title="OAuth connection is part of the next integration stage">Connect</button></div>
+          <div class="source-card"><div class="source-icon twitch">▰</div><div class="source-info"><strong>Twitch</strong><span id="twitch-state" class="muted small">Not connected</span></div><button class="button secondary" disabled title="OAuth connection is part of the next integration stage">Connect</button></div>
+          <p class="small muted">The combined overlay and message pipeline are scaffolded. Live platform OAuth requires secure server-side credentials and will be added next.</p>
+        </section>
+        <section class="panel">
+          <p class="eyebrow">DISPLAY</p><h2>Chat appearance</h2>
+          <label>Font size <span id="font-size-value" class="value-label">16px</span><input id="font-size" type="range" min="12" max="28" value="16"></label>
+          <label>Maximum messages <span id="max-messages-value" class="value-label">8</span><input id="max-messages" type="range" min="3" max="20" value="8"></label>
+          <label>Message duration <span id="duration-value" class="value-label">0 (stay until pushed)</span><input id="duration" type="range" min="0" max="60" value="0"></label>
+          <label class="check-row"><input id="show-avatars" type="checkbox" checked> Show profile pictures</label>
+          <label class="check-row"><input id="show-platform" type="checkbox" checked> Show platform labels</label>
+          <label class="check-row"><input id="show-badges" type="checkbox" checked> Show role badges</label>
+          <label>Message text color<input id="message-color" type="color" value="#f4f6fb"></label>
+          <label>Overlay width <span id="width-value" class="value-label">520px</span><input id="overlay-width" type="range" min="300" max="900" step="10" value="520"></label>
+        </section>
+        <section class="panel">
+          <p class="eyebrow">ROLE STYLES</p><h2>Username colors & badges</h2><p class="muted small">Choose the color and badge shown for each chat role.</p>
+          <div id="role-list" class="role-list"></div>
+        </section>
+        <section class="panel">
+          <p class="eyebrow">PREVIEW</p><h2>Test your overlay</h2>
+          <p class="muted small">Send sample messages to the live preview. These are test messages, not real platform chat.</p>
+          <div class="preview-actions"><button id="test-youtube" class="button secondary">Test YouTube</button><button id="test-twitch" class="button secondary">Test Twitch</button><button id="clear-chat" class="button ghost">Clear preview</button></div>
+          <div id="manager-preview" class="chat-preview"></div>
+        </section>
+      </div>
+      <div class="save-row"><span id="save-status" class="muted small">Changes save automatically.</span><button id="save-settings" class="button primary">Save settings</button></div>
+    </div>
+  </main>
+  <script type="module" src="manager.js"></script>
+</body></html>
