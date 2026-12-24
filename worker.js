@@ -143,7 +143,7 @@ async function handle(request,env) {
       hasRefreshToken:!!record?.refreshToken,
       recordPlatform:record?.platform||null
     };
-    return new Response(JSON.stringify({connected:!!record,debug,account:record?{channelTitle:record.channelTitle,channelId:record.channelId}:null}),{headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store, no-cache, must-revalidate"}});
+    return new Response(JSON.stringify({connected:!!record,debug,account:record?{channelTitle:record.channelTitle,channelId:record.channelId}:null}),{headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store, no-cache, must-revalidate","access-control-allow-origin":"*","access-control-allow-headers":"authorization,content-type","access-control-allow-methods":"GET,POST,OPTIONS"}});
   }
   if(url.pathname==="/api/youtube/disconnect"&&request.method==="POST") {
     const uid=await firebaseUid(request,env);
