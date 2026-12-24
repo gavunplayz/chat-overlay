@@ -1,36 +1,14 @@
-import { auth, db, app } from "./firebase.js?v=20261224-diagnostic-2";
+import { auth, db, app } from "./firebase.js?v=20261224-clean-1";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { ref, get, set, update, push, remove, onValue, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
 const $ = id => document.getElementById(id);\nconst API_BASE = "https://chat-overlay-api.gavunblake.workers.dev";
-const diagnosticEvents = [];
-function diagnosticLog(level, title, details) {
-  const event = {time:new Date().toISOString(),level:level,title:title,details:details||{}};
-  diagnosticEvents.push(event);
-  if (diagnosticEvents.length > 100) diagnosticEvents.shift();
-  console[level === "error" ? "error" : "log"]("[Chat Overlay]", event);
-  const output = $("diagnostics-output");
-  if (output) { output.textContent = diagnosticEvents.map(function(item) { return "["+item.time+"] "+item.level.toUpperCase()+" "+item.title+"\n"+JSON.stringify(item.details,null,2); }).join("\n\n"); output.scrollTop = output.scrollHeight; }
-  const summary = $("diagnostics-summary");
-  if (summary) summary.textContent = diagnosticEvents.length + " diagnostic events recorded.";
+function diagnosticLog() {}
+function describeError(error) { return {name:error?.name||null,code:error?.code||null,message:error?.message||String(error)}; }
+function showAuthError(action,error) {
+  status((error?.code||"Authentication error")+": "+(error?.message||String(error)));
 }
-function describeError(error) { return {name:error && error.name || null,code:error && error.code || null,message:error && error.message || String(error),customData:error && error.customData || null,stack:error && error.stack || null}; }
-function environmentDetails() {
-  const o = app.options || {};
-  return {build:"2026-12-24-diagnostic-2",pageUrl:location.href,origin:location.origin,online:navigator.onLine,browser:navigator.userAgent,projectId:o.projectId || null,appId:o.appId || null,authDomain:o.authDomain || null,databaseURL:o.databaseURL || null,apiKeyPresent:!!o.apiKey,apiKeyLength:o.apiKey ? o.apiKey.length : 0,apiKeyPreview:o.apiKey ? o.apiKey.slice(0,6)+"…"+o.apiKey.slice(-4) : "MISSING",authInitialized:!!auth,databaseInitialized:!!db};
-}
-function showAuthError(action,error) { diagnosticLog("error","Firebase Auth "+action+" failed",describeError(error)); status((error && error.code || "Authentication error")+": "+(error && error.message || String(error))); }
-window.addEventListener("error",function(e){diagnosticLog("error","Uncaught browser error",{message:e.message,file:e.filename,line:e.lineno,column:e.colno,error:describeError(e.error)});});
-window.addEventListener("unhandledrejection",function(e){diagnosticLog("error","Unhandled asynchronous error",describeError(e.reason));});
-diagnosticLog("info","Manager script loaded",environmentDetails());
-$("run-diagnostics")?.addEventListener("click",function(){
-  const o=app.options||{};
-  diagnosticLog("info","Manual configuration check",{build:"2026-12-24-diagnostic-2",pageUrl:location.href,projectId:o.projectId,appId:o.appId,authDomain:o.authDomain,databaseURL:o.databaseURL,apiKeyPresent:!!o.apiKey,apiKeyLength:o.apiKey?o.apiKey.length:0,apiKeyPreview:o.apiKey?o.apiKey.slice(0,6)+"…"+o.apiKey.slice(-4):"MISSING",authInitialized:!!auth,databaseInitialized:!!db,projectIdMatchesAuthDomain:o.projectId===String(o.authDomain||"").replace(".firebaseapp.com","")});
-});
-$("copy-diagnostics")?.addEventListener("click",async function(){
-  try { await navigator.clipboard.writeText(JSON.stringify({environment:environmentDetails(),events:diagnosticEvents},null,2)); $("copy-diagnostics").textContent="Copied diagnostics"; }
-  catch(error) { diagnosticLog("error","Copy diagnostics failed",describeError(error)); }
-});
+
 const defaultRoles = {
   normal:{label:"Normal",color:"#ffffff",badge:""},
   moderator:{label:"Moderator",color:"#55b9ff",badge:"MOD"},
