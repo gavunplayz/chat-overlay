@@ -3,6 +3,7 @@ const TWITCH_AUTH = "https://id.twitch.tv/oauth2";
 const FIREBASE_AUTH = "https://identitytoolkit.googleapis.com/v1";
 // Keep the Worker on the exact public Web API key shown in this Firebase project. This avoids stale Cloudflare dashboard variables overriding it.
 const FIREBASE_WEB_API_KEY = "AIzaSyCJXVD-K8Yske7pQHFku4PuFsdL6U5Zjzc";
+const FIREBASE_DATABASE_URL = "https://race-racing-leauge-default-rtdb.firebaseio.com";
 const encoder = new TextEncoder();
 
 const GOOGLE_AUTH = "https://oauth2.googleapis.com";
@@ -37,7 +38,9 @@ function base64url(input) {
 }
 function fromBase64url(value) { return Uint8Array.from(atob(value.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0)); }
 async function firebaseAdminToken(env) {
+  if(!env.FIREBASE_SERVICE_ACCOUNT_JSON) throw new Error("Missing Cloudflare secret FIREBASE_SERVICE_ACCOUNT_JSON.");
   const sa=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
+  if(!sa.private_key||!sa.client_email) throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON is missing private_key or client_email. Re-add the complete Firebase service-account JSON as a Cloudflare secret.");
   const now=Math.floor(Date.now()/1000);
   const header=base64url(JSON.stringify({alg:"RS256",typ:"JWT"}));
   const payload=base64url(JSON.stringify({iss:sa.client_email,sub:sa.client_email,aud:"https://oauth2.googleapis.com/token",iat:now,exp:now+3600,scope:"https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email"}));
@@ -53,7 +56,7 @@ async function firebaseAdminToken(env) {
 }
 async function dbRequest(env,path,options={}) {
   const token=await firebaseAdminToken(env);
-  const url=env.FIREBASE_DATABASE_URL.replace(/\/$/,"")+"/"+path.replace(/^\//,"")+".json?access_token="+encodeURIComponent(token);
+  const url=FIREBASE_DATABASE_URL.replace(/\/$/,"")+"/"+path.replace(/^\//,"")+".json?access_token="+encodeURIComponent(token);
   const response=await fetch(url,{...options,headers:{"content-type":"application/json",...(options.headers||{})}});
   const text=await response.text();
   if(!response.ok) throw new Error("Firebase database request failed ("+response.status+"): "+text);
