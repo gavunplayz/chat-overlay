@@ -7,7 +7,9 @@ const API_BASE = "https://chat-overlay-api.gavunblake.workers.dev";
 function diagnosticLog() {}
 function describeError(error) { return {name:error?.name||null,code:error?.code||null,message:error?.message||String(error)}; }
 function showAuthError(action,error) {
-  status((error?.code||"Authentication error")+": "+(error?.message||String(error)));
+  const message=(error?.code||"Authentication error")+": "+(error?.message||String(error));
+  status(message);
+  console.error("[Chat Overlay] "+action+" failed:",error);
 }
 
 const defaultRoles = {
@@ -127,7 +129,8 @@ async function sendTest(platform){
 $("test-youtube").addEventListener("click",()=>sendTest("YouTube"));
 $("test-twitch").addEventListener("click",()=>sendTest("Twitch"));
 $("clear-chat").addEventListener("click",async()=>{if(projectId)await remove(ref(db,`publicOverlays/${projectId}/messages`))});
-\n
+
+
 async function apiRequest(path, options={}) {
   if(!currentUser) throw new Error("Sign in first.");
   const idToken=await currentUser.getIdToken();
