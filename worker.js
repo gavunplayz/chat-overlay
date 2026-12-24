@@ -1,0 +1,142 @@
+const TWITCH_API = "https://api.twitch.tv/helix";
+const TWITCH_AUTH = "https://id.twitch.tv/oauth2";
+const FIREBASE_AUTH = "https://identitytoolkit.googleapis.com/v1";
+const encoder = new TextEncoder();
+
+function json(data, status=200) {
+  return new Response(JSON.stringify(data), {status, headers:{"content-type":"application/json; charset=utf-8","access-control-allow-origin":"*","access-control-allow-headers":"authorization,content-type","access-control-allow-methods":"GET,POST,OPTIONS"}});
+}
+function base64url(input) {
+  const bytes = typeof input === "string" ? encoder.encode(input) : new Uint8Array(input);
+  let binary=""; for (const b of bytes) binary+=String.fromCharCode(b);
+  return btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function fromBase64url(value) { return Uint8Array.from(atob(value.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0)); }
+async function firebaseAdminToken(env) {
+  const sa=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
+  const now=Math.floor(Date.now()/1000);
+  const header=base64url(JSON.stringify({alg:"RS256",typ:"JWT"}));
+  const payload=base64url(JSON.stringify({iss:sa.client_email,sub:sa.client_email,aud:"https://oauth2.googleapis.com/token",iat:now,exp:now+3600,scope:"https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email"}));
+  const unsigned=header+"."+payload;
+  const pem=sa.private_key.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g,"");
+  const key=await crypto.subtle.importKey("pkcs8",fromBase64url(pem),{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["sign"]);
+  const signature=await crypto.subtle.sign("RSASSA-PKCS1-v1_5",key,encoder.encode(unsigned));
+  const assertion=unsigned+"."+base64url(signature);
+  const response=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion})});
+  const result=await response.json();
+  if(!response.ok) throw new Error("Firebase service-account token failed: "+JSON.stringify(result));
+  return result.access_token;
+}
+async function dbRequest(env,path,options={}) {
+  const token=await firebaseAdminToken(env);
+  const url=env.FIREBASE_DATABASE_URL.replace(/\/$/,"")+"/"+path.replace(/^\//,"")+".json?access_token="+encodeURIComponent(token);
+  const response=await fetch(url,{...options,headers:{"content-type":"application/json",...(options.headers||{})}});
+  const text=await response.text();
+  if(!response.ok) throw new Error("Firebase database request failed ("+response.status+"): "+text);
+  return text ? JSON.parse(text) : null;
+}
+async function encryptToken(env,value) {
+  const raw=await crypto.subtle.digest("SHA-256",encoder.encode(env.TOKEN_ENCRYPTION_KEY));
+  const key=await crypto.subtle.importKey("raw",raw,"AES-GCM",false,["encrypt"]);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,encoder.encode(value));
+  return {iv:base64url(iv),data:base64url(ciphertext)};
+}
+async function decryptToken(env,record) {
+  const raw=await crypto.subtle.digest("SHA-256",encoder.encode(env.TOKEN_ENCRYPTION_KEY));
+  const key=await crypto.subtle.importKey("raw",raw,"AES-GCM",false,["decrypt"]);
+  const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:fromBase64url(record.iv)},key,fromBase64url(record.data));
+  return new TextDecoder().decode(plain);
+}
+async function firebaseUid(request,env) {
+  const auth=request.headers.get("authorization")||"";
+  const idToken=auth.startsWith("Bearer ")?auth.slice(7):"";
+  if(!idToken) throw new Error("Sign in to Chat Overlay first.");
+  const response=await fetch(FIREBASE_AUTH+"/accounts:lookup?key="+encodeURIComponent(env.FIREBASE_WEB_API_KEY||""),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({idToken})});
+  const result=await response.json();
+  if(!response.ok||!result.users?.[0]?.localId) throw new Error("Firebase sign-in token could not be verified.");
+  return result.users[0].localId;
+}
+async function twitchFetch(path,token,env,method="GET",body) {
+  const response=await fetch(TWITCH_API+path,{method,headers:{"Client-Id":env.TWITCH_CLIENT_ID,"Authorization":"Bearer "+token,"content-type":"application/json"},body:body?JSON.stringify(body):undefined});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok) throw new Error("Twitch API "+response.status+": "+JSON.stringify(result));
+  return result;
+}
+async function handle(request,env) {
+  const url=new URL(request.url);
+  if(request.method==="OPTIONS") return new Response(null,{headers:{"access-control-allow-origin":"*","access-control-allow-headers":"authorization,content-type","access-control-allow-methods":"GET,POST,OPTIONS"}});
+  if(url.pathname==="/health") return json({ok:true,service:"Chat Overlay Twitch API",version:"1.0.0"});
+  if(url.pathname==="/auth/twitch/start"&&request.method==="POST") {
+    const uid=await firebaseUid(request,env);
+    const state=base64url(crypto.getRandomValues(new Uint8Array(32)));
+    await dbRequest(env,"chatOverlayPrivate/oauthStates/"+state,{method:"PUT",body:JSON.stringify({uid,createdAt:Date.now(),expiresAt:Date.now()+600000})});
+    const params=new URLSearchParams({client_id:env.TWITCH_CLIENT_ID,redirect_uri:env.TWITCH_REDIRECT_URI,response_type:"code",scope:"user:read:chat",state});
+    return json({url:TWITCH_AUTH+"/authorize?"+params.toString()});
+  }
+  if(url.pathname==="/auth/twitch/callback"&&request.method==="GET") {
+    const code=url.searchParams.get("code"),state=url.searchParams.get("state");
+    if(!code||!state) return new Response("Twitch authorization was cancelled or missing parameters.",{status:400});
+    const saved=await dbRequest(env,"chatOverlayPrivate/oauthStates/"+state);
+    if(!saved||saved.expiresAt<Date.now()) return new Response("Authorization state expired. Return to Chat Overlay and try again.",{status:400});
+    await dbRequest(env,"chatOverlayPrivate/oauthStates/"+state,{method:"DELETE"});
+    const tokenResponse=await fetch(TWITCH_AUTH+"/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:env.TWITCH_CLIENT_ID,client_secret:env.TWITCH_CLIENT_SECRET,code,grant_type:"authorization_code",redirect_uri:env.TWITCH_REDIRECT_URI})});
+    const tokenData=await tokenResponse.json();
+    if(!tokenResponse.ok) return new Response("Twitch token exchange failed: "+JSON.stringify(tokenData),{status:502});
+    const userData=await twitchFetch("/users",tokenData.access_token,env);
+    const twitchUser=userData.data?.[0];
+    if(!twitchUser) return new Response("Could not identify the authorized Twitch account.",{status:502});
+    const encryptedAccess=await encryptToken(env,tokenData.access_token);
+    const encryptedRefresh=await encryptToken(env,tokenData.refresh_token);
+    await dbRequest(env,"chatOverlayPrivate/connections/"+saved.uid+"/twitch",{method:"PUT",body:JSON.stringify({platform:"twitch",accountId:twitchUser.id,login:twitchUser.login,displayName:twitchUser.display_name,accessToken:encryptedAccess,refreshToken:encryptedRefresh,scope:tokenData.scope||[],expiresAt:Date.now()+tokenData.expires_in*1000,connectedAt:Date.now()})});
+    try {
+      await twitchFetch("/eventsub/subscriptions",tokenData.access_token,env,"POST",{type:"channel.chat.message",version:"1",condition:{broadcaster_user_id:twitchUser.id,user_id:twitchUser.id},transport:{method:"webhook",callback:env.TWITCH_EVENTSUB_CALLBACK_URL,secret:env.TWITCH_EVENTSUB_SECRET}});
+    } catch(error) {
+      await dbRequest(env,"chatOverlayPrivate/connections/"+saved.uid+"/twitch/eventsubError",{method:"PUT",body:JSON.stringify({message:error.message,at:Date.now()})});
+    }
+    return new Response("<!doctype html><meta name='viewport' content='width=device-width'><title>Twitch connected</title><body style='font:16px system-ui;background:#111827;color:white;padding:32px'><h1>Twitch account connected</h1><p>You can return to your Chat Overlay manager.</p><script>setTimeout(()=>{try{window.close()}catch(e){}},1800)</script></body>",{headers:{"content-type":"text/html; charset=utf-8"}});
+  }
+  if(url.pathname==="/api/twitch/status"&&request.method==="GET") {
+    const uid=await firebaseUid(request,env);
+    const record=await dbRequest(env,"chatOverlayPrivate/connections/"+uid+"/twitch");
+    return json({connected:!!record,account:record?{login:record.login,displayName:record.displayName,accountId:record.accountId}:null});
+  }
+  if(url.pathname==="/api/twitch/disconnect"&&request.method==="POST") {
+    const uid=await firebaseUid(request,env);
+    await dbRequest(env,"chatOverlayPrivate/connections/"+uid+"/twitch",{method:"DELETE"});
+    return json({ok:true,connected:false});
+  }
+  if(url.pathname==="/webhooks/twitch"&&request.method==="POST") {
+    const raw=await request.text();
+    const id=request.headers.get("Twitch-Eventsub-Message-Id")||"";
+    const timestamp=request.headers.get("Twitch-Eventsub-Message-Timestamp")||"";
+    const signature=request.headers.get("Twitch-Eventsub-Message-Signature")||"";
+    const key=await crypto.subtle.importKey("raw",encoder.encode(env.TWITCH_EVENTSUB_SECRET),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+    const digest=await crypto.subtle.sign("HMAC",key,encoder.encode(id+timestamp+raw));
+    const expected="sha256="+Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,"0")).join("");
+    if(!id||!timestamp||!signature||signature!==expected) return new Response("Invalid signature",{status:403});
+    const message=JSON.parse(raw);
+    if(message.challenge) return new Response(message.challenge,{headers:{"content-type":"text/plain"}});
+    if(message.subscription?.type==="channel.chat.message") {
+      const event=message.event||{};
+      const connections=await dbRequest(env,"chatOverlayPrivate/connections");
+      const match=Object.entries(connections||{}).find(([,c])=>c.twitch?.accountId===event.broadcaster_user_id);
+      if(match) {
+        const [uid]=match;
+        const projects=await dbRequest(env,"userProjects/"+uid);
+        const projectId=projects?Object.keys(projects)[0]:null;
+        if(projectId) {
+          const fragments=(event.message?.fragments||[]).map(f=>f.text||"").join("");
+          const text=fragments||event.message?.text||"";
+          const badges=event.badges||[];
+          const role=badges.some(b=>b.set_id==="broadcaster")?"owner":badges.some(b=>b.set_id==="moderator")?"moderator":badges.some(b=>b.set_id==="subscriber")?"member":badges.some(b=>b.set_id==="vip")?"vip":"normal";
+          const normalized={platform:"Twitch",username:event.chatter_user_name||"Viewer",text,role,createdAt:Date.now(),platformUserId:event.chatter_user_id};
+          await dbRequest(env,"publicOverlays/"+projectId+"/messages/"+base64url(crypto.randomUUID()),{method:"PUT",body:JSON.stringify(normalized)});
+        }
+      }
+    }
+    return new Response("ok");
+  }
+  return json({error:"Not found",path:url.pathname},404);
+}
+export default {async fetch(request,env){try{return await handle(request,env)}catch(error){return json({error:error.message||"Internal server error"},500)}}};
