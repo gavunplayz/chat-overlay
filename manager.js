@@ -174,7 +174,7 @@ $("connect-twitch").addEventListener("click",async()=>{
 async function refreshYouTubeStatus(){
   try {
     const result=await apiRequest("/api/youtube/status");
-    $("youtube-state").textContent=result.connected?"Connected: "+(result.account?.channelTitle||"YouTube channel"):"Not connected";
+    const callbackOwner=new URLSearchParams(location.search).get("owner"); const currentSuffix=result.debug?.uidSuffix||"unknown"; const ownerMismatch=callbackOwner&&callbackOwner!==currentSuffix; $("youtube-state").textContent=result.connected?"Connected: "+(result.account?.channelTitle||"YouTube channel"):ownerMismatch?"Not connected — account mismatch (authorization "+callbackOwner+", signed-in "+currentSuffix+")":"Not connected (account "+currentSuffix+", saved record: "+(result.debug?.recordFound?"yes":"no")+")";
     $("connect-youtube").textContent=result.connected?"Disconnect YouTube":"Connect YouTube";
     $("connect-youtube").dataset.connected=result.connected?"true":"false";
   } catch(error) {
