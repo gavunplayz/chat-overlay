@@ -127,8 +127,23 @@ async function handle(request,env) {
   }
   if(url.pathname==="/api/youtube/status"&&request.method==="GET") {
     const uid=await firebaseUid(request,env);
-    const record=await dbRequest(env,"chatOverlayPrivate/connections/"+uid+"/youtube");
-    return new Response(JSON.stringify({connected:!!record,debug:{uidSuffix:uid.slice(-6),recordFound:!!record},account:record?{channelTitle:record.channelTitle,channelId:record.channelId}:null}),{headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store, no-cache, must-revalidate"}});
+    const path="chatOverlayPrivate/connections/"+uid+"/youtube";
+    const record=await dbRequest(env,path);
+    const callbackUid=url.searchParams.get("callbackUid")||"";
+    const debug={
+      databaseRead:"success",
+      checkedPath:"chatOverlayPrivate/connections/{signed-in-uid}/youtube",
+      signedInUidSuffix:uid.slice(-6),
+      callbackUidSuffix:callbackUid?callbackUid.slice(-6):null,
+      uidMatchesCallback:callbackUid?callbackUid===uid:null,
+      recordFound:!!record,
+      recordType:record===null?"null":Array.isArray(record)?"array":typeof record,
+      hasChannelTitle:!!record?.channelTitle,
+      hasChannelId:!!record?.channelId,
+      hasRefreshToken:!!record?.refreshToken,
+      recordPlatform:record?.platform||null
+    };
+    return new Response(JSON.stringify({connected:!!record,debug,account:record?{channelTitle:record.channelTitle,channelId:record.channelId}:null}),{headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store, no-cache, must-revalidate"}});
   }
   if(url.pathname==="/api/youtube/disconnect"&&request.method==="POST") {
     const uid=await firebaseUid(request,env);
