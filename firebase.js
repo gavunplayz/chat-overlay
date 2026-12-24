@@ -1,19 +1,22 @@
+// Import the Firebase functions used by the project.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getDatabase } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
-// Public Firebase web configuration. Secure access with the Realtime Database rules
-// documented in README.md; never put service-account credentials in this file.
+// Firebase configuration for the Race Racing League project.
 const firebaseConfig = {
-  apiKey: "AIzaSyDpGfFyGPq7yFzlFs05mb0O9qa1KLm8Fs",
-  authDomain: "rps-battle-royale-96485.firebaseapp.com",
-  databaseURL: "https://rps-battle-royale-96485-default-rtdb.firebaseio.com",
-  projectId: "rps-battle-royale-96485",
-  storageBucket: "rps-battle-royale-96485.firebasestorage.app",
-  messagingSenderId: "649658192514",
-  appId: "1:649658192514:web:c8a65945f6d25e201dda9b"
+  apiKey: "AIzaSyCJXVD-K8Yske7pQHFku4PuFsdL6U5Zjzc",
+  authDomain: "race-racing-leauge.firebaseapp.com",
+  databaseURL: "https://race-racing-leauge-default-rtdb.firebaseio.com",
+  projectId: "race-racing-leauge",
+  storageBucket: "race-racing-leauge.firebasestorage.app",
+  messagingSenderId: "145209402063",
+  appId: "1:145209402063:web:c879c95eba70a7356a8dba"
 };
 
-export const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
-export const db = getDatabase(app);
+// Initialize Firebase services.
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getDatabase(app);
+
+export { app, auth, db };
