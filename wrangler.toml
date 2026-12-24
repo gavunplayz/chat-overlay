@@ -4,3 +4,4 @@ compatibility_date = "2026-12-24"
 
 [vars]
 FIREBASE_WEB_API_KEY = "AIzaSyCJXVD-K8Yske7pQHFku4puFsdL6U5Zjzc"
+GOOGLE_REDIRECT_URI = "https://chat-overlay-api.gavunblake.workers.dev/auth/youtube/callback"
