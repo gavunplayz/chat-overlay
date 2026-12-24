@@ -173,12 +173,29 @@ $("connect-twitch").addEventListener("click",async()=>{
 
 async function refreshYouTubeStatus(){
   try {
-    const result=await apiRequest("/api/youtube/status");
-    const callbackOwner=new URLSearchParams(location.search).get("owner"); const currentSuffix=result.debug?.uidSuffix||"unknown"; const ownerMismatch=callbackOwner&&callbackOwner!==currentSuffix; $("youtube-state").textContent=result.connected?"Connected: "+(result.account?.channelTitle||"YouTube channel"):ownerMismatch?"Not connected — account mismatch (authorization "+callbackOwner+", signed-in "+currentSuffix+")":"Not connected (account "+currentSuffix+", saved record: "+(result.debug?.recordFound?"yes":"no")+")";
+    const callbackOwner=new URLSearchParams(location.search).get("owner")||"";
+    const result=await apiRequest("/api/youtube/status"+(callbackOwner?"?callbackUid="+encodeURIComponent(callbackOwner):""));
+    const d=result.debug||{};
+    const detail=[
+      "YouTube status: "+(result.connected?"CONNECTED":"NOT CONNECTED"),
+      "Database read: "+(d.databaseRead||"not reported"),
+      "Record found at expected path: "+(d.recordFound?"YES":"NO"),
+      "Signed-in account ID ending: "+(d.signedInUidSuffix||"unknown"),
+      "Authorization account ID ending: "+(d.callbackUidSuffix||"not available"),
+      "Account IDs match: "+(d.uidMatchesCallback===null||d.uidMatchesCallback===undefined?"not checked":d.uidMatchesCallback?"YES":"NO"),
+      "Record type: "+(d.recordType||"unknown"),
+      "Platform field: "+(d.recordPlatform||"missing"),
+      "Channel title present: "+(d.hasChannelTitle?"YES":"NO"),
+      "Channel ID present: "+(d.hasChannelId?"YES":"NO"),
+      "Encrypted refresh token present: "+(d.hasRefreshToken?"YES":"NO")
+    ].join(" | ");
+    $("youtube-state").textContent=result.connected?"Connected: "+(result.account?.channelTitle||"YouTube channel")+" — "+detail:detail;
+    console.info("[Chat Overlay] YouTube connection diagnostics",result);
     $("connect-youtube").textContent=result.connected?"Disconnect YouTube":"Connect YouTube";
     $("connect-youtube").dataset.connected=result.connected?"true":"false";
   } catch(error) {
-    $("youtube-state").textContent="Backend error: "+error.message;
+    $("youtube-state").textContent="YouTube diagnostic request failed: "+error.message;
+    console.error("[Chat Overlay] YouTube status diagnostic failed",error);
     diagnosticLog("error","YouTube status check failed",describeError(error));
   }
 }
