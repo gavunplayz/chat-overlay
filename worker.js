@@ -32,7 +32,7 @@ function htmlResult(title,message){return new Response("<!doctype html><meta nam
 
 
 function json(data, status=200) {
-  return new Response(JSON.stringify(data), {status, headers:{"content-type":"application/json; charset=utf-8","access-control-allow-origin":"*","access-control-allow-headers":"authorization,content-type","access-control-allow-methods":"GET,POST,OPTIONS"}});
+  return new Response(JSON.stringify(data), {status, headers:{"content-type":"application/json; charset=utf-8","access-control-allow-origin":"*","access-control-allow-headers":"authorization,content-type,cache-control","access-control-allow-methods":"GET,POST,OPTIONS"}});
 }
 function base64url(input) {
   const bytes = typeof input === "string" ? encoder.encode(input) : new Uint8Array(input);
@@ -98,7 +98,7 @@ async function twitchFetch(path,token,env,method="GET",body) {
 }
 async function handle(request,env) {
   const url=new URL(request.url);
-  if(request.method==="OPTIONS") return new Response(null,{headers:{"access-control-allow-origin":"*","access-control-allow-headers":"authorization,content-type","access-control-allow-methods":"GET,POST,OPTIONS"}});
+  if(request.method==="OPTIONS") return new Response(null,{headers:{"access-control-allow-origin":"*","access-control-allow-headers":"authorization,content-type,cache-control","access-control-allow-methods":"GET,POST,OPTIONS"}});
   if(url.pathname==="/health") return json({ok:true,service:"Chat Overlay Twitch API",version:"1.0.0"});
 
   if(url.pathname==="/auth/youtube/start"&&request.method==="POST") {
@@ -143,7 +143,7 @@ async function handle(request,env) {
       hasRefreshToken:!!record?.refreshToken,
       recordPlatform:record?.platform||null
     };
-    return new Response(JSON.stringify({connected:!!record,debug,account:record?{channelTitle:record.channelTitle,channelId:record.channelId}:null}),{headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store, no-cache, must-revalidate","access-control-allow-origin":"*","access-control-allow-headers":"authorization,content-type","access-control-allow-methods":"GET,POST,OPTIONS"}});
+    return new Response(JSON.stringify({connected:!!record,debug,account:record?{channelTitle:record.channelTitle,channelId:record.channelId}:null}),{headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store, no-cache, must-revalidate","access-control-allow-origin":"*","access-control-allow-headers":"authorization,content-type,cache-control","access-control-allow-methods":"GET,POST,OPTIONS"}});
   }
   if(url.pathname==="/api/youtube/disconnect"&&request.method==="POST") {
     const uid=await firebaseUid(request,env);
