@@ -123,12 +123,12 @@ async function handle(request,env) {
     if(!channel) return new Response("No YouTube channel was found on this Google account.",{status:400});
     const record={platform:"youtube",channelId:channel.id,channelTitle:channel.snippet?.title||"YouTube channel",accessToken:await encryptToken(env,token.access_token),refreshToken:await encryptToken(env,token.refresh_token),expiresAt:Date.now()+token.expires_in*1000,connectedAt:Date.now(),liveChatId:null,nextPageToken:null};
     await dbRequest(env,"chatOverlayPrivate/connections/"+saved.uid+"/youtube",{method:"PUT",body:JSON.stringify(record)});
-    return Response.redirect("https://gavunplayz.github.io/chat-overlay/manager.html?youtube=connected",303);
+    return Response.redirect("https://gavunplayz.github.io/chat-overlay/manager.html?youtube=connected&owner="+encodeURIComponent(saved.uid.slice(-6)),303);
   }
   if(url.pathname==="/api/youtube/status"&&request.method==="GET") {
     const uid=await firebaseUid(request,env);
     const record=await dbRequest(env,"chatOverlayPrivate/connections/"+uid+"/youtube");
-    return new Response(JSON.stringify({connected:!!record,account:record?{channelTitle:record.channelTitle,channelId:record.channelId}:null}),{headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store, no-cache, must-revalidate"}});
+    return new Response(JSON.stringify({connected:!!record,debug:{uidSuffix:uid.slice(-6),recordFound:!!record},account:record?{channelTitle:record.channelTitle,channelId:record.channelId}:null}),{headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store, no-cache, must-revalidate"}});
   }
   if(url.pathname==="/api/youtube/disconnect"&&request.method==="POST") {
     const uid=await firebaseUid(request,env);
