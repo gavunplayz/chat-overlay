@@ -14,27 +14,9 @@ const firebaseConfig = {
   appId: "1:145209402063:web:b5143c85148384606a8dba"
 };
 
-// Diagnostic marker: this should appear in the browser console when this file loads.
-console.info("[Chat Overlay] firebase.js loaded", {
-  configVersion: "2026-12-24-diagnostic-2",
-  projectId: firebaseConfig.projectId,
-  authDomain: firebaseConfig.authDomain,
-  databaseURL: firebaseConfig.databaseURL,
-  apiKeyLength: firebaseConfig.apiKey ? firebaseConfig.apiKey.length : 0,
-  apiKeyPreview: firebaseConfig.apiKey ? firebaseConfig.apiKey.slice(0, 6) + "…" + firebaseConfig.apiKey.slice(-4) : "MISSING"
-});
-
 // Initialize Firebase services.
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
-
-console.info("[Chat Overlay] Firebase services initialized", {
-  projectId: app.options.projectId,
-  appId: app.options.appId,
-  authInitialized: !!auth,
-  databaseInitialized: !!db,
-  appName: app.name
-});
 
 export { app, auth, db };
