@@ -49,5 +49,23 @@
       <div class="save-row"><span id="save-status" class="muted small">Changes save automatically.</span><button id="save-settings" class="button primary">Save settings</button></div>
     </div>
   </main>
-  <script type="module" src="manager.js?v=20261224-clean-1"></script>
+  <script>
+    window.__chatOverlayManagerLoaded = false;
+    window.addEventListener("error", function(event) {
+      var status = document.getElementById("auth-status");
+      if (status) status.textContent = "Page script error: " + (event.message || "Unknown JavaScript error") + (event.filename ? " (" + event.filename.split("/").pop() + ")" : "");
+    });
+    window.addEventListener("unhandledrejection", function(event) {
+      var status = document.getElementById("auth-status");
+      var reason = event.reason;
+      if (status) status.textContent = "Startup error: " + (reason && reason.message ? reason.message : String(reason || "Unknown promise error"));
+    });
+    setTimeout(function() {
+      if (!window.__chatOverlayManagerLoaded) {
+        var status = document.getElementById("auth-status");
+        if (status) status.textContent = "The manager script did not start. Check the page's JavaScript loading or network access; the sign-in buttons cannot work until it loads.";
+      }
+    }, 2500);
+  </script>
+  <script type="module" src="manager.js?v=20261224-bootcheck-1"></script>
 </body></html>
