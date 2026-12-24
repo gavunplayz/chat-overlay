@@ -43,7 +43,6 @@ let currentUser=null, projectId=null, settings={}, messageListener=null, saving=
 const defaults = {fontSize:16,maxMessages:8,duration:0,showAvatars:true,showPlatform:true,showBadges:true,messageColor:"#f4f6fb",width:520,roles:defaultRoles};
 
 function status(message){$("auth-status").textContent=message}
-function showAuthError(action,error){
   console.error(`[Chat Overlay] Firebase Auth ${action} failed:`, {
     code:error?.code||"unknown",
     message:error?.message||String(error),
