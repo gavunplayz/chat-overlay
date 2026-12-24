@@ -123,7 +123,7 @@ async function handle(request,env) {
     if(!channel) return new Response("No YouTube channel was found on this Google account.",{status:400});
     const record={platform:"youtube",channelId:channel.id,channelTitle:channel.snippet?.title||"YouTube channel",accessToken:await encryptToken(env,token.access_token),refreshToken:await encryptToken(env,token.refresh_token),expiresAt:Date.now()+token.expires_in*1000,connectedAt:Date.now(),liveChatId:null,nextPageToken:null};
     await dbRequest(env,"chatOverlayPrivate/connections/"+saved.uid+"/youtube",{method:"PUT",body:JSON.stringify(record)});
-    return htmlResult("YouTube connected","Connected channel: "+record.channelTitle+". You can return to Chat Overlay.");
+    return Response.redirect("https://gavunplayz.github.io/chat-overlay/manager.html?youtube=connected",303);
   }
   if(url.pathname==="/api/youtube/status"&&request.method==="GET") {
     const uid=await firebaseUid(request,env);
