@@ -136,7 +136,7 @@ $("clear-chat").addEventListener("click",async()=>{if(projectId)await remove(ref
 async function apiRequest(path, options={}) {
   if(!currentUser) throw new Error("Sign in first.");
   const idToken=await currentUser.getIdToken();
-  const response=await fetch(API_BASE+path,{...options,headers:{"authorization":"Bearer "+idToken,"content-type":"application/json",...(options.headers||{})}});
+  const response=await fetch(API_BASE+path,{...options,cache:"no-store",headers:{"authorization":"Bearer "+idToken,"content-type":"application/json","cache-control":"no-cache",...(options.headers||{})}});
   const data=await response.json().catch(()=>({}));
   if(!response.ok) throw new Error(data.error||("API request failed ("+response.status+")"));
   return data;
