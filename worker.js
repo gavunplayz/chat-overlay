@@ -3,6 +3,28 @@ const TWITCH_AUTH = "https://id.twitch.tv/oauth2";
 const FIREBASE_AUTH = "https://identitytoolkit.googleapis.com/v1";
 const encoder = new TextEncoder();
 
+const GOOGLE_AUTH = "https://oauth2.googleapis.com";
+const YOUTUBE_API = "https://www.googleapis.com/youtube/v3";
+async function youtubeFetch(path, token) {
+  const response=await fetch(YOUTUBE_API+path,{headers:{authorization:"Bearer "+token}});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok) throw new Error("YouTube API "+response.status+": "+(data.error?.message||JSON.stringify(data)));
+  return data;
+}
+async function refreshGoogleToken(env, record, uid) {
+  if(record.expiresAt>Date.now()+60000) return await decryptToken(env,record.accessToken);
+  const refreshToken=await decryptToken(env,record.refreshToken);
+  const response=await fetch(GOOGLE_AUTH+"/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,refresh_token:refreshToken,grant_type:"refresh_token"})});
+  const data=await response.json();
+  if(!response.ok) throw new Error("Google token refresh failed: "+JSON.stringify(data));
+  record.accessToken=await encryptToken(env,data.access_token);
+  record.expiresAt=Date.now()+data.expires_in*1000;
+  await dbRequest(env,"chatOverlayPrivate/connections/"+uid+"/youtube",{method:"PUT",body:JSON.stringify(record)});
+  return data.access_token;
+}
+function htmlResult(title,message){return new Response("<!doctype html><meta name='viewport' content='width=device-width'><title>"+title+"</title><body style='font:16px system-ui;background:#111827;color:white;padding:32px'><h1>"+title+"</h1><p>"+message+"</p><p>You can return to your Chat Overlay manager.</p></body>",{headers:{"content-type":"text/html; charset=utf-8"}});}
+
+
 function json(data, status=200) {
   return new Response(JSON.stringify(data), {status, headers:{"content-type":"application/json; charset=utf-8","access-control-allow-origin":"*","access-control-allow-headers":"authorization,content-type","access-control-allow-methods":"GET,POST,OPTIONS"}});
 }
@@ -67,6 +89,70 @@ async function handle(request,env) {
   const url=new URL(request.url);
   if(request.method==="OPTIONS") return new Response(null,{headers:{"access-control-allow-origin":"*","access-control-allow-headers":"authorization,content-type","access-control-allow-methods":"GET,POST,OPTIONS"}});
   if(url.pathname==="/health") return json({ok:true,service:"Chat Overlay Twitch API",version:"1.0.0"});
+
+  if(url.pathname==="/auth/youtube/start"&&request.method==="POST") {
+    const uid=await firebaseUid(request,env);
+    const state=base64url(crypto.getRandomValues(new Uint8Array(32)));
+    await dbRequest(env,"chatOverlayPrivate/youtubeOAuthStates/"+state,{method:"PUT",body:JSON.stringify({uid,createdAt:Date.now(),expiresAt:Date.now()+600000})});
+    const params=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:env.GOOGLE_REDIRECT_URI,response_type:"code",scope:"https://www.googleapis.com/auth/youtube.readonly",access_type:"offline",prompt:"consent",state});
+    return json({url:GOOGLE_AUTH+"/o/oauth2/v2/auth?"+params.toString()});
+  }
+  if(url.pathname==="/auth/youtube/callback"&&request.method==="GET") {
+    const code=url.searchParams.get("code"),state=url.searchParams.get("state");
+    if(!code||!state) return htmlResult("YouTube not connected","Authorization was cancelled or missing parameters.");
+    const saved=await dbRequest(env,"chatOverlayPrivate/youtubeOAuthStates/"+state);
+    if(!saved||saved.expiresAt<Date.now()) return new Response("YouTube authorization state expired. Return to Chat Overlay and try again.",{status:400});
+    await dbRequest(env,"chatOverlayPrivate/youtubeOAuthStates/"+state,{method:"DELETE"});
+    const response=await fetch(GOOGLE_AUTH+"/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,code,grant_type:"authorization_code",redirect_uri:env.GOOGLE_REDIRECT_URI})});
+    const token=await response.json();
+    if(!response.ok) return new Response("Google token exchange failed: "+JSON.stringify(token),{status:502});
+    if(!token.refresh_token) return new Response("Google did not return a refresh token. Disconnect Chat Overlay in your Google Account permissions and reconnect.",{status:502});
+    const access=await youtubeFetch("/channels?part=snippet&mine=true",token.access_token);
+    const channel=access.items?.[0];
+    if(!channel) return new Response("No YouTube channel was found on this Google account.",{status:400});
+    const record={platform:"youtube",channelId:channel.id,channelTitle:channel.snippet?.title||"YouTube channel",accessToken:await encryptToken(env,token.access_token),refreshToken:await encryptToken(env,token.refresh_token),expiresAt:Date.now()+token.expires_in*1000,connectedAt:Date.now(),liveChatId:null,nextPageToken:null};
+    await dbRequest(env,"chatOverlayPrivate/connections/"+saved.uid+"/youtube",{method:"PUT",body:JSON.stringify(record)});
+    return htmlResult("YouTube connected","Connected channel: "+record.channelTitle+". You can return to Chat Overlay.");
+  }
+  if(url.pathname==="/api/youtube/status"&&request.method==="GET") {
+    const uid=await firebaseUid(request,env);
+    const record=await dbRequest(env,"chatOverlayPrivate/connections/"+uid+"/youtube");
+    return json({connected:!!record,account:record?{channelTitle:record.channelTitle,channelId:record.channelId}:null});
+  }
+  if(url.pathname==="/api/youtube/disconnect"&&request.method==="POST") {
+    const uid=await firebaseUid(request,env);
+    await dbRequest(env,"chatOverlayPrivate/connections/"+uid+"/youtube",{method:"DELETE"});
+    return json({ok:true,connected:false});
+  }
+  if(url.pathname==="/api/youtube/poll"&&request.method==="GET") {
+    const projectId=url.searchParams.get("projectId");
+    if(!projectId||!/^[a-zA-Z0-9_-]{8,64}$/.test(projectId)) return json({error:"Invalid project ID"},400);
+    const uid=await dbRequest(env,"projectOwners/"+projectId);
+    if(!uid) return json({ok:true,connected:false});
+    const record=await dbRequest(env,"chatOverlayPrivate/connections/"+uid+"/youtube");
+    if(!record) return json({ok:true,connected:false});
+    const token=await refreshGoogleToken(env,record,uid);
+    if(!record.liveChatId) {
+      const broadcasts=await youtubeFetch("/liveBroadcasts?part=snippet&broadcastStatus=active&mine=true",token);
+      record.liveChatId=broadcasts.items?.[0]?.snippet?.liveChatId||null;
+      record.nextPageToken=null;
+      if(!record.liveChatId) return json({ok:true,connected:true,live:false,channelTitle:record.channelTitle});
+    }
+    const qs=new URLSearchParams({liveChatId:record.liveChatId,part:"snippet,authorDetails",maxResults:"200"});
+    if(record.nextPageToken) qs.set("pageToken",record.nextPageToken);
+    const messages=await youtubeFetch("/liveChat/messages?"+qs.toString(),token);
+    record.nextPageToken=messages.nextPageToken||record.nextPageToken;
+    record.pollingIntervalMillis=messages.pollingIntervalMillis||5000;
+    await dbRequest(env,"chatOverlayPrivate/connections/"+uid+"/youtube",{method:"PUT",body:JSON.stringify(record)});
+    const project=await dbRequest(env,"userProjects/"+uid);
+    const pid=project?Object.keys(project)[0]:null;
+    if(pid===projectId) for(const item of (messages.items||[])) {
+      const snippet=item.snippet||{}, author=item.authorDetails||{};
+      const msg={platform:"YouTube",username:author.displayName||"Viewer",text:snippet.displayMessage||"",role:author.isChatOwner?"owner":author.isChatModerator?"moderator":author.isChatSponsor?"member":"normal",createdAt:snippet.publishedAt?Date.parse(snippet.publishedAt):Date.now(),avatar:author.profileImageUrl||null,platformUserId:author.channelId||null};
+      await dbRequest(env,"publicOverlays/"+projectId+"/messages/"+base64url(item.id||crypto.randomUUID()),{method:"PUT",body:JSON.stringify(msg)});
+    }
+    return json({ok:true,connected:true,live:true,received:(messages.items||[]).length,pollingIntervalMillis:record.pollingIntervalMillis});
+  }
   if(url.pathname==="/auth/twitch/start"&&request.method==="POST") {
     const uid=await firebaseUid(request,env);
     const state=base64url(crypto.getRandomValues(new Uint8Array(32)));
