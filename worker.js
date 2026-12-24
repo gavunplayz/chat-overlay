@@ -128,7 +128,7 @@ async function handle(request,env) {
   if(url.pathname==="/api/youtube/status"&&request.method==="GET") {
     const uid=await firebaseUid(request,env);
     const record=await dbRequest(env,"chatOverlayPrivate/connections/"+uid+"/youtube");
-    return json({connected:!!record,account:record?{channelTitle:record.channelTitle,channelId:record.channelId}:null});
+    return new Response(JSON.stringify({connected:!!record,account:record?{channelTitle:record.channelTitle,channelId:record.channelId}:null}),{headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store, no-cache, must-revalidate"}});
   }
   if(url.pathname==="/api/youtube/disconnect"&&request.method==="POST") {
     const uid=await firebaseUid(request,env);
