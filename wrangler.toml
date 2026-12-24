@@ -1,0 +1,6 @@
+name = "chat-overlay-api"
+main = "worker.js"
+compatibility_date = "2026-12-24"
+
+[vars]
+FIREBASE_WEB_API_KEY = "REPLACE_WITH_FIREBASE_WEB_API_KEY"
