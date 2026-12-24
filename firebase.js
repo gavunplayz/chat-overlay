@@ -11,7 +11,7 @@ const firebaseConfig = {
   projectId: "race-racing-leauge",
   storageBucket: "race-racing-leauge.firebasestorage.app",
   messagingSenderId: "145209402063",
-  appId: "1:145209402063:web:c879c95eba70a7356a8dba"
+  appId: "1:145209402063:web:b5143c85148384606a8dba"
 };
 
 // Diagnostic marker: this should appear in the browser console when this file loads.
