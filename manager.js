@@ -2,6 +2,8 @@ import { auth, db } from "./firebase.js?v=20261224-clean-1";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { ref, get, set, update, push, remove, onValue, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
+window.__chatOverlayManagerLoaded = true;
+
 const $ = id => document.getElementById(id);
 const API_BASE = "https://chat-overlay-api.gavunblake.workers.dev";
 function diagnosticLog() {}
