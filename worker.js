@@ -170,14 +170,14 @@ async function handle(request,env) {
     record.nextPageToken=messages.nextPageToken||record.nextPageToken;
     record.pollingIntervalMillis=messages.pollingIntervalMillis||5000;
     await dbRequest(env,"chatOverlayPrivate/connections/"+uid+"/youtube",{method:"PUT",body:JSON.stringify(record)});
-    const project=await dbRequest(env,"userProjects/"+uid);
-    const pid=project?Object.keys(project)[0]:null;
-    if(pid===projectId) for(const item of (messages.items||[])) {
+    let written=0;
+    for(const item of (messages.items||[])) {
       const snippet=item.snippet||{}, author=item.authorDetails||{};
       const msg={platform:"YouTube",username:author.displayName||"Viewer",text:snippet.displayMessage||"",role:author.isChatOwner?"owner":author.isChatModerator?"moderator":author.isChatSponsor?"member":"normal",createdAt:snippet.publishedAt?Date.parse(snippet.publishedAt):Date.now(),avatar:author.profileImageUrl||null,platformUserId:author.channelId||null};
       await dbRequest(env,"publicOverlays/"+projectId+"/messages/"+base64url(item.id||crypto.randomUUID()),{method:"PUT",body:JSON.stringify(msg)});
+      written++;
     }
-    return json({ok:true,connected:true,live:true,received:(messages.items||[]).length,pollingIntervalMillis:record.pollingIntervalMillis});
+    return json({ok:true,connected:true,live:true,received:(messages.items||[]).length,written,pollingIntervalMillis:record.pollingIntervalMillis});
   }
   if(url.pathname==="/auth/twitch/start"&&request.method==="POST") {
     const uid=await firebaseUid(request,env);
