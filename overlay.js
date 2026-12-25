@@ -31,6 +31,8 @@ if (!projectId) {
   let initialRenderDone = false;
   let allMessages = {};
   const seenMessageIds = new Set();
+  const seenMessageContent = new Set();
+  let latestMessageContent = null;
 
   function escapeHTML(value) {
     return String(value ?? "").replace(/[&<>"']/g, c => ({
@@ -60,12 +62,19 @@ if (!projectId) {
     return `<article class="chat-message">${avatar}<div class="message-content"><div class="message-meta"><span class="username" style="color:${escapeHTML(role.color || "#fff")}">${escapeHTML(m.username || "Viewer")}</span>${badge}${platform}</div><div class="message-text">${escapeHTML(m.text || "")}</div></div></article>`;
   }
 
-  function appendMessages(messages) {
+  function contentKey(message) {
+    return JSON.stringify([message.platform || "", message.username || "", message.text || "", message.createdAt || "", message.avatar || "", message.role || ""]);
+  }
+
+  function appendMessages(messages, initial = false) {
     if (!messages.length) return;
-    applyVisualSettings();
+    if (initial) applyVisualSettings();
     for (const item of messages) {
+      const key = contentKey(item.message);
+      if (seenMessageIds.has(item.id) || seenMessageContent.has(key)) continue;
       chat.insertAdjacentHTML("beforeend", messageHTML(item.message));
       seenMessageIds.add(item.id);
+      seenMessageContent.add(key);
     }
     const max = Math.max(1, Number(settings.maxMessages) || 8);
     while (chat.children.length > max) chat.firstElementChild.remove();
@@ -79,7 +88,8 @@ if (!projectId) {
       .map(([id, message]) => ({ id, message }))
       .sort((a, b) => (a.message.createdAt || 0) - (b.message.createdAt || 0))
       .slice(-Math.max(1, Number(settings.maxMessages) || 8));
-    appendMessages(initial);
+    latestMessageContent = initial.length ? contentKey(initial[initial.length - 1].message) : null;
+    appendMessages(initial, true);
   }
 
   onValue(ref(db, `publicOverlays/${projectId}/settings`), snap => {
@@ -104,13 +114,21 @@ if (!projectId) {
       return;
     }
 
-    const added = Object.entries(nextMessages)
-      .filter(([id]) => !seenMessageIds.has(id))
+    // Compare the newest message's actual content first. If it is unchanged,
+    // return immediately without touching the chat DOM or its styles.
+    const ordered = Object.entries(nextMessages)
       .map(([id, message]) => ({ id, message }))
       .sort((a, b) => (a.message.createdAt || 0) - (b.message.createdAt || 0));
+    const newest = ordered.length ? ordered[ordered.length - 1] : null;
+    const newestKey = newest ? contentKey(newest.message) : null;
+    if (newestKey === latestMessageContent) return;
+    latestMessageContent = newestKey;
 
-    // A Firebase update containing no previously unseen message causes no DOM change.
-    appendMessages(added);
+    const added = ordered.filter(item => {
+      const key = contentKey(item.message);
+      return !seenMessageIds.has(item.id) && !seenMessageContent.has(key);
+    });
+    if (added.length) appendMessages(added);
   });
 
   async function pollYouTube() {
