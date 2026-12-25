@@ -11,3 +11,6 @@
 .diagnostics-actions{display:flex;flex-wrap:wrap;gap:8px}
 .diagnostics-output{white-space:pre-wrap;overflow-wrap:anywhere;max-height:380px;overflow:auto;background:#090d14;border:1px solid #2a3446;border-radius:10px;padding:14px;color:#d5e0f4;font:11px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
 @media(max-width:700px){.diagnostics-heading{display:block}.diagnostics-actions{margin:12px 0}}
+
+/* Keep existing overlay messages visually static; no recurring fade/slide animation. */
+.overlay-page .chat-message{animation:none!important;transition:none!important}
