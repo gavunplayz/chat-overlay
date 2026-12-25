@@ -159,8 +159,8 @@ async function handle(request,env) {
     if(!record) return json({ok:true,connected:false});
     const token=await refreshGoogleToken(env,record,uid);
     if(!record.liveChatId) {
-      const broadcasts=await youtubeFetch("/liveBroadcasts?part=snippet&broadcastStatus=active&mine=true",token);
-      record.liveChatId=broadcasts.items?.[0]?.snippet?.liveChatId||null;
+      const broadcasts=await youtubeFetch("/liveBroadcasts?part=snippet&broadcastStatus=active",token);
+      record.liveChatId=broadcasts.items?.find(item=>item.snippet?.channelId===record.channelId)?.snippet?.liveChatId||null;
       record.nextPageToken=null;
       if(!record.liveChatId) return json({ok:true,connected:true,live:false,channelTitle:record.channelTitle});
     }
