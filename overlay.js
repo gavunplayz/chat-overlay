@@ -2,8 +2,12 @@ import { db } from "./firebase.js";
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 const params=new URLSearchParams(location.search);
 const projectId=params.get("id");
+const debugMode=params.get("debug")==="1";
 const chat=document.getElementById("chat");
 const error=document.getElementById("overlay-error");
+let debugLine=null;
+if(debugMode){debugLine=document.createElement("div");debugLine.style.cssText="position:fixed;top:8px;left:8px;z-index:99999;padding:8px;background:rgba(0,0,0,.8);color:white;font:12px system-ui;max-width:90vw";debugLine.textContent="YouTube: starting";document.body.appendChild(debugLine)}
+function setDebug(message){if(debugLine)debugLine.textContent="YouTube: "+message}
 if(!projectId){error.classList.remove("hidden")}else{
   let settings={fontSize:16,maxMessages:8,duration:0,showAvatars:true,showPlatform:true,showBadges:true,messageColor:"#f4f6fb",width:520,roles:{}};
   let allMessages={};
@@ -25,6 +29,6 @@ if(!projectId){error.classList.remove("hidden")}else{
   onValue(ref(db,`publicOverlays/${projectId}/settings`),snap=>{if(snap.exists()){settings={...settings,...snap.val()};draw()}else error.classList.remove("hidden")});
   onValue(ref(db,`publicOverlays/${projectId}/messages`),snap=>{allMessages=snap.val()||{};draw()});
   setInterval(draw,1000);
-  async function pollYouTube(){let delay=10000;try{const response=await fetch("https://chat-overlay-api.gavunblake.workers.dev/api/youtube/poll?projectId="+encodeURIComponent(projectId));const result=await response.json();if(result.pollingIntervalMillis)delay=Math.max(5000,result.pollingIntervalMillis);}catch(e){console.warn("[Chat Overlay] YouTube poll failed",e)}setTimeout(pollYouTube,delay)}
+  async function pollYouTube(){let delay=10000;try{const response=await fetch("https://chat-overlay-api.gavunblake.workers.dev/api/youtube/poll?projectId="+encodeURIComponent(projectId),{cache:"no-store"});const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||("Worker HTTP "+response.status));if(result.pollingIntervalMillis)delay=Math.max(5000,result.pollingIntervalMillis);setDebug(!result.connected?"No YouTube account is connected to this overlay project.":result.live===false?"Connected to "+(result.channelTitle||"YouTube")+", waiting for a live stream.":"Connected to "+(result.channelTitle||"YouTube")+"; "+(result.written??result.received??0)+" messages received this poll.");}catch(e){setDebug("Polling error: "+e.message);console.warn("[Chat Overlay] YouTube poll failed",e)}setTimeout(pollYouTube,delay)}
   pollYouTube();
 }
