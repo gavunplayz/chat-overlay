@@ -117,9 +117,11 @@ function renderMessages(container,raw,config,isPreview=false){
 function messageHTML(m,config){
   const role=config.roles[m.role]||config.roles.normal||defaultRoles.normal;
   const badge=config.showBadges&&role.badge?`<span class="role-badge" style="background:${safeText(role.color)}25;color:${safeText(role.color)}">${safeText(role.badge)}</span>`:"";
-  const platform=config.showPlatform?`<span class="platform-tag">${safeText(m.platform||"Test")}</span>`:"";
+  const platformName=String(m.platform||"Test").toLowerCase();
+  const platformEmblem=platformName.includes("youtube")?'<span class="platform-emblem youtube-emblem" title="YouTube" aria-label="YouTube">▶</span>':platformName.includes("twitch")?'<span class="platform-emblem twitch-emblem" title="Twitch" aria-label="Twitch">T</span>':'<span class="platform-emblem other-emblem" title="Chat platform" aria-label="Chat platform">•</span>';
+  const platform=config.showPlatform?'<span class="platform-tag">'+safeText(m.platform||"Test")+'</span>':"";
   const avatar=config.showAvatars?(m.avatar? `<img class="chat-avatar" src="${safeText(m.avatar)}" alt="" referrerpolicy="no-referrer">`:`<span class="chat-avatar avatar-fallback">${safeText((m.username||"?").slice(0,1).toUpperCase())}</span>`):"";
-  return `<article class="chat-message">${avatar}<div class="message-content"><div class="message-meta"><span class="username" style="color:${safeText(role.color)}">${safeText(m.username||"Viewer")}</span>${badge}${platform}</div><div class="message-text">${safeText(m.text||"")}</div></div></article>`;
+  return `<article class="chat-message">${avatar}<div class="message-content"><div class="message-meta"><span class="username" style="color:${safeText(role.color)}">${safeText(m.username||"Viewer")}</span>${platformEmblem}${badge}${platform}</div><div class="message-text">${safeText(m.text||"")}</div></div></article>`;
 }
 async function sendTest(platform){
   if(!projectId)return;
