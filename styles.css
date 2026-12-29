@@ -51,3 +51,11 @@ input:focus{box-shadow:0 0 0 3px #7794ff20}
   .save-row{gap:12px;align-items:flex-start;flex-direction:column}
   #account-label{max-width:36vw}
 }
+
+
+/* Compact source emblems shown beside each chat username */
+.platform-emblem{width:17px;height:15px;display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:4px;font-size:9px;font-weight:900;line-height:1;vertical-align:middle}
+.youtube-emblem{background:#f12635;color:#fff;font-size:8px;padding-left:1px}
+.twitch-emblem{background:#7650d8;color:#fff;font-size:10px;font-weight:900}
+.other-emblem{background:#46536b;color:#fff}
+.overlay-page .platform-emblem{box-shadow:0 1px 4px #0008}
