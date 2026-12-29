@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Manager · Chat Overlay</title><link rel="stylesheet" href="styles.css">
+  <title>Manager · Chat Overlay</title><link rel="stylesheet" href="styles.css?v=20261229-qol-2">
 </head>
 <body>
   <header class="topbar"><a class="brand" href="index.html"><span class="brand-mark small-mark">CO</span> Chat Overlay</a><div id="account-area"><span id="account-label" class="muted">Not signed in</span><button id="signout-button" class="button ghost hidden">Sign out</button></div></header>
@@ -42,7 +42,9 @@
         <section class="panel">
           <p class="eyebrow">PREVIEW</p><h2>Test your overlay</h2>
           <p class="muted small">Send sample messages to the live preview. These are test messages, not real platform chat.</p>
-          <div class="preview-actions"><button id="test-youtube" class="button secondary">Test YouTube</button><button id="test-twitch" class="button secondary">Test Twitch</button><button id="clear-chat" class="button ghost">Clear preview</button></div>
+          <div class="preview-toolbar"><span id="preview-count" class="preview-count">0 messages shown</span><span class="muted small">Preview mirrors your live browser source</span></div>
+          <div class="preview-actions"><button id="test-youtube" class="button secondary">＋ Test YouTube</button><button id="test-twitch" class="button secondary">＋ Test Twitch</button><button id="clear-chat" class="button danger">Clear all messages</button></div>
+          <p class="small muted clear-note">Clearing removes all current messages from both this preview and your live overlay. New messages will appear normally.</p>
           <div id="manager-preview" class="chat-preview"></div>
         </section>
       </div>
@@ -67,5 +69,5 @@
       }
     }, 2500);
   </script>
-  <script type="module" src="manager.js?v=20261229-twitch-eventsub-1"></script>
+  <script type="module" src="manager.js?v=20261229-qol-2"></script>
 </body></html>
