@@ -144,7 +144,9 @@ async function apiRequest(path, options={}) {
 async function refreshTwitchStatus(){
   try {
     const result=await apiRequest("/api/twitch/status");
-    $("twitch-state").textContent=result.connected?"Connected as @"+(result.account?.login||"Twitch user"):"Not connected";
+    $("twitch-state").textContent=result.connected
+      ? "Connected as @"+(result.account?.login||"Twitch user")+" — Chat delivery: "+(result.eventsub?.status||"checking")+(result.eventsub?.lastError?" — "+result.eventsub.lastError:"")
+      : "Not connected";
     $("connect-twitch").textContent=result.connected?"Disconnect Twitch":"Connect Twitch";
     $("connect-twitch").dataset.connected=result.connected?"true":"false";
   } catch(error) {
