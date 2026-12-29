@@ -1,6 +1,7 @@
 const TWITCH_API = "https://api.twitch.tv/helix";
 const TWITCH_AUTH = "https://id.twitch.tv/oauth2";
 const TWITCH_CLIENT_ID = "qw73sxtizccnbynwsl00y3tep2v5k8";
+const TWITCH_REDIRECT_URI = "https://chat-overlay-api.gavunblake.workers.dev/auth/twitch/callback";
 const FIREBASE_AUTH = "https://identitytoolkit.googleapis.com/v1";
 // Keep the Worker on the exact public Web API key shown in this Firebase project. This avoids stale Cloudflare dashboard variables overriding it.
 const FIREBASE_WEB_API_KEY = "AIzaSyCJXVD-K8Yske7pQHFku4PuFsdL6U5Zjzc";
@@ -183,16 +184,22 @@ async function handle(request,env) {
     const uid=await firebaseUid(request,env);
     const state=base64url(crypto.getRandomValues(new Uint8Array(32)));
     await dbRequest(env,"chatOverlayPrivate/oauthStates/"+state,{method:"PUT",body:JSON.stringify({uid,createdAt:Date.now(),expiresAt:Date.now()+600000})});
-    const params=new URLSearchParams({client_id:TWITCH_CLIENT_ID,redirect_uri:env.TWITCH_REDIRECT_URI,response_type:"code",scope:"user:read:chat",state});
+    const params=new URLSearchParams({client_id:TWITCH_CLIENT_ID,redirect_uri:TWITCH_REDIRECT_URI,response_type:"code",scope:"user:read:chat",state});
     return json({url:TWITCH_AUTH+"/authorize?"+params.toString()});
   }
   if(url.pathname==="/auth/twitch/callback"&&request.method==="GET") {
     const code=url.searchParams.get("code"),state=url.searchParams.get("state");
-    if(!code||!state) return new Response("Twitch authorization was cancelled or missing parameters.",{status:400});
+    const oauthError=url.searchParams.get("error");
+    const oauthErrorDescription=url.searchParams.get("error_description");
+    if(oauthError) return htmlResult("Twitch authorization failed",oauthErrorDescription||oauthError);
+    if(!code||!state) {
+      const received=[...url.searchParams.keys()].join(", ")||"none";
+      return htmlResult("Twitch authorization incomplete","The callback did not receive the required code and state parameters. Parameters received: "+received+". Check that the Twitch Developer Console OAuth Redirect URL exactly matches "+TWITCH_REDIRECT_URI+".");
+    }
     const saved=await dbRequest(env,"chatOverlayPrivate/oauthStates/"+state);
     if(!saved||saved.expiresAt<Date.now()) return new Response("Authorization state expired. Return to Chat Overlay and try again.",{status:400});
     await dbRequest(env,"chatOverlayPrivate/oauthStates/"+state,{method:"DELETE"});
-    const tokenResponse=await fetch(TWITCH_AUTH+"/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:TWITCH_CLIENT_ID,client_secret:env.TWITCH_CLIENT_SECRET,code,grant_type:"authorization_code",redirect_uri:env.TWITCH_REDIRECT_URI})});
+    const tokenResponse=await fetch(TWITCH_AUTH+"/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:TWITCH_CLIENT_ID,client_secret:env.TWITCH_CLIENT_SECRET,code,grant_type:"authorization_code",redirect_uri:TWITCH_REDIRECT_URI})});
     const tokenData=await tokenResponse.json();
     if(!tokenResponse.ok) return new Response("Twitch token exchange failed: "+JSON.stringify(tokenData),{status:502});
     const userData=await twitchFetch("/users",tokenData.access_token,env);
