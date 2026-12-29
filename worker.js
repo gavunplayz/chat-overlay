@@ -2,6 +2,7 @@ const TWITCH_API = "https://api.twitch.tv/helix";
 const TWITCH_AUTH = "https://id.twitch.tv/oauth2";
 const TWITCH_CLIENT_ID = "qw73sxtizccnbynwsl00y3tep2v5k8";
 const TWITCH_REDIRECT_URI = "https://chat-overlay-api.gavunblake.workers.dev/auth/twitch/callback";
+const TWITCH_EVENTSUB_CALLBACK_URL = "https://chat-overlay-api.gavunblake.workers.dev/webhooks/twitch";
 const FIREBASE_AUTH = "https://identitytoolkit.googleapis.com/v1";
 // Keep the Worker on the exact public Web API key shown in this Firebase project. This avoids stale Cloudflare dashboard variables overriding it.
 const FIREBASE_WEB_API_KEY = "AIzaSyCJXVD-K8Yske7pQHFku4PuFsdL6U5Zjzc";
@@ -209,7 +210,7 @@ async function handle(request,env) {
     const encryptedRefresh=await encryptToken(env,tokenData.refresh_token);
     await dbRequest(env,"chatOverlayPrivate/connections/"+saved.uid+"/twitch",{method:"PUT",body:JSON.stringify({platform:"twitch",accountId:twitchUser.id,login:twitchUser.login,displayName:twitchUser.display_name,accessToken:encryptedAccess,refreshToken:encryptedRefresh,scope:tokenData.scope||[],expiresAt:Date.now()+tokenData.expires_in*1000,connectedAt:Date.now()})});
     try {
-      await twitchFetch("/eventsub/subscriptions",tokenData.access_token,env,"POST",{type:"channel.chat.message",version:"1",condition:{broadcaster_user_id:twitchUser.id,user_id:twitchUser.id},transport:{method:"webhook",callback:env.TWITCH_EVENTSUB_CALLBACK_URL,secret:env.TWITCH_EVENTSUB_SECRET}});
+      await twitchFetch("/eventsub/subscriptions",tokenData.access_token,env,"POST",{type:"channel.chat.message",version:"1",condition:{broadcaster_user_id:twitchUser.id,user_id:twitchUser.id},transport:{method:"webhook",callback:TWITCH_EVENTSUB_CALLBACK_URL,secret:env.TWITCH_EVENTSUB_SECRET}});
     } catch(error) {
       await dbRequest(env,"chatOverlayPrivate/connections/"+saved.uid+"/twitch/eventsubError",{method:"PUT",body:JSON.stringify({message:error.message,at:Date.now()})});
     }
@@ -217,8 +218,30 @@ async function handle(request,env) {
   }
   if(url.pathname==="/api/twitch/status"&&request.method==="GET") {
     const uid=await firebaseUid(request,env);
-    const record=await dbRequest(env,"chatOverlayPrivate/connections/"+uid+"/twitch");
-    return json({connected:!!record,account:record?{login:record.login,displayName:record.displayName,accountId:record.accountId}:null});
+    const path="chatOverlayPrivate/connections/"+uid+"/twitch";
+    const record=await dbRequest(env,path);
+    let eventsub={status:"not_connected"};
+    if(record) {
+      try {
+        if(!env.TWITCH_EVENTSUB_SECRET) throw new Error("Missing Cloudflare secret TWITCH_EVENTSUB_SECRET.");
+        const token=await decryptToken(env,record.accessToken);
+        const listed=await twitchFetch("/eventsub/subscriptions?user_id="+encodeURIComponent(record.accountId),token,env);
+        let sub=(listed.data||[]).find(s=>s.type==="channel.chat.message"&&s.condition?.broadcaster_user_id===record.accountId&&s.condition?.user_id===record.accountId);
+        if(!sub) {
+          const created=await twitchFetch("/eventsub/subscriptions",token,env,"POST",{type:"channel.chat.message",version:"1",condition:{broadcaster_user_id:record.accountId,user_id:record.accountId},transport:{method:"webhook",callback:TWITCH_EVENTSUB_CALLBACK_URL,secret:env.TWITCH_EVENTSUB_SECRET}});
+          sub=created.data?.[0]||null;
+        }
+        eventsub={status:sub?.status||"unknown",subscriptionId:sub?.id||null,callback:TWITCH_EVENTSUB_CALLBACK_URL,lastError:null};
+        await dbRequest(env,path+"/eventsubStatus",{method:"PUT",body:JSON.stringify({...eventsub,checkedAt:Date.now()})});
+        if(record.eventsubError) await dbRequest(env,path+"/eventsubError",{method:"DELETE"});
+      } catch(error) {
+        eventsub={status:"error",lastError:error.message,callback:TWITCH_EVENTSUB_CALLBACK_URL};
+        await dbRequest(env,path+"/eventsubError",{method:"PUT",body:JSON.stringify({message:error.message,at:Date.now()})});
+      }
+      const savedError=await dbRequest(env,path+"/eventsubError");
+      if(savedError?.message) eventsub.lastError=savedError.message;
+    }
+    return json({connected:!!record,account:record?{login:record.login,displayName:record.displayName,accountId:record.accountId}:null,eventsub});
   }
   if(url.pathname==="/api/twitch/disconnect"&&request.method==="POST") {
     const uid=await firebaseUid(request,env);
