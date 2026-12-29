@@ -92,6 +92,13 @@ async function firebaseUid(request,env) {
   }
   return result.users[0].localId;
 }
+async function getTwitchAppAccessToken(env) {
+  if(!env.TWITCH_CLIENT_SECRET) throw new Error("Missing Cloudflare secret TWITCH_CLIENT_SECRET.");
+  const response=await fetch(TWITCH_AUTH+"/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:TWITCH_CLIENT_ID,client_secret:env.TWITCH_CLIENT_SECRET,grant_type:"client_credentials"})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.access_token) throw new Error("Twitch app-token request failed ("+response.status+"): "+JSON.stringify(data));
+  return data.access_token;
+}
 async function twitchFetch(path,token,env,method="GET",body) {
   const response=await fetch(TWITCH_API+path,{method,headers:{"Client-Id":TWITCH_CLIENT_ID,"Authorization":"Bearer "+token,"content-type":"application/json"},body:body?JSON.stringify(body):undefined});
   const result=await response.json().catch(()=>({}));
@@ -185,7 +192,7 @@ async function handle(request,env) {
     const uid=await firebaseUid(request,env);
     const state=base64url(crypto.getRandomValues(new Uint8Array(32)));
     await dbRequest(env,"chatOverlayPrivate/oauthStates/"+state,{method:"PUT",body:JSON.stringify({uid,createdAt:Date.now(),expiresAt:Date.now()+600000})});
-    const params=new URLSearchParams({client_id:TWITCH_CLIENT_ID,redirect_uri:TWITCH_REDIRECT_URI,response_type:"code",scope:"user:read:chat",state});
+    const params=new URLSearchParams({client_id:TWITCH_CLIENT_ID,redirect_uri:TWITCH_REDIRECT_URI,response_type:"code",scope:"user:read:chat user:bot",state});
     return json({url:TWITCH_AUTH+"/authorize?"+params.toString()});
   }
   if(url.pathname==="/auth/twitch/callback"&&request.method==="GET") {
@@ -224,7 +231,7 @@ async function handle(request,env) {
     if(record) {
       try {
         if(!env.TWITCH_EVENTSUB_SECRET) throw new Error("Missing Cloudflare secret TWITCH_EVENTSUB_SECRET.");
-        const token=await decryptToken(env,record.accessToken);
+        const token=await getTwitchAppAccessToken(env);
         const listed=await twitchFetch("/eventsub/subscriptions?user_id="+encodeURIComponent(record.accountId),token,env);
         let sub=(listed.data||[]).find(s=>s.type==="channel.chat.message"&&s.condition?.broadcaster_user_id===record.accountId&&s.condition?.user_id===record.accountId);
         if(!sub) {
