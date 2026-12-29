@@ -108,6 +108,8 @@ function subscribePreview(){
 function renderMessages(container,raw,config,isPreview=false){
   const messages=Object.entries(raw).map(([id,m])=>({...m,id})).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)).slice(-config.maxMessages);
   container.innerHTML=messages.map(m=>messageHTML(m,config)).join("");
+  const count=$("preview-count");
+  if(count)count.textContent=messages.length+" message"+(messages.length===1?"":"s")+" shown";
   container.style.setProperty("--message-size",config.fontSize+"px");container.style.setProperty("--message-color",config.messageColor);
   container.style.setProperty("--overlay-width",config.width+"px");
   if(!isPreview)container.scrollTop=container.scrollHeight;
@@ -130,7 +132,27 @@ async function sendTest(platform){
 }
 $("test-youtube").addEventListener("click",()=>sendTest("YouTube"));
 $("test-twitch").addEventListener("click",()=>sendTest("Twitch"));
-$("clear-chat").addEventListener("click",async()=>{if(projectId)await remove(ref(db,`publicOverlays/${projectId}/messages`))});
+$("clear-chat").addEventListener("click",async()=>{
+  if(!projectId||$("clear-chat").disabled)return;
+  const confirmed=window.confirm("Clear every current message from your live overlay? This affects the preview and the browser source for this project.");
+  if(!confirmed)return;
+  const button=$("clear-chat");
+  button.disabled=true;
+  button.textContent="Clearing…";
+  try{
+    await remove(ref(db,"publicOverlays/"+projectId+"/messages"));
+    setSaveStatus("All current overlay messages cleared.");
+    button.textContent="Cleared!";
+    setTimeout(()=>button.textContent="Clear all messages",1600);
+  }catch(error){
+    setSaveStatus("Could not clear messages: "+(error.code||error.message));
+    button.textContent="Clear failed";
+    console.error("[Chat Overlay] Clear messages failed",error);
+    setTimeout(()=>button.textContent="Clear all messages",2200);
+  }finally{
+    button.disabled=false;
+  }
+});
 
 
 async function apiRequest(path, options={}) {
