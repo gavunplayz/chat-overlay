@@ -217,7 +217,8 @@ async function handle(request,env) {
     const encryptedRefresh=await encryptToken(env,tokenData.refresh_token);
     await dbRequest(env,"chatOverlayPrivate/connections/"+saved.uid+"/twitch",{method:"PUT",body:JSON.stringify({platform:"twitch",accountId:twitchUser.id,login:twitchUser.login,displayName:twitchUser.display_name,accessToken:encryptedAccess,refreshToken:encryptedRefresh,scope:tokenData.scope||[],expiresAt:Date.now()+tokenData.expires_in*1000,connectedAt:Date.now()})});
     try {
-      await twitchFetch("/eventsub/subscriptions",tokenData.access_token,env,"POST",{type:"channel.chat.message",version:"1",condition:{broadcaster_user_id:twitchUser.id,user_id:twitchUser.id},transport:{method:"webhook",callback:TWITCH_EVENTSUB_CALLBACK_URL,secret:env.TWITCH_EVENTSUB_SECRET}});
+      const appToken=await getTwitchAppAccessToken(env);
+      await twitchFetch("/eventsub/subscriptions",appToken,env,"POST",{type:"channel.chat.message",version:"1",condition:{broadcaster_user_id:twitchUser.id,user_id:twitchUser.id},transport:{method:"webhook",callback:TWITCH_EVENTSUB_CALLBACK_URL,secret:env.TWITCH_EVENTSUB_SECRET}});
     } catch(error) {
       await dbRequest(env,"chatOverlayPrivate/connections/"+saved.uid+"/twitch/eventsubError",{method:"PUT",body:JSON.stringify({message:error.message,at:Date.now()})});
     }
