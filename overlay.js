@@ -56,10 +56,17 @@ if (!projectId) {
     const badge = settings.showBadges && role.badge
       ? `<span class="role-badge" style="background:${escapeHTML(role.color)}25;color:${escapeHTML(role.color)}">${escapeHTML(role.badge)}</span>`
       : "";
+    const platformName = String(m.platform || "").toLowerCase();
+    const platformClass = platformName.includes("youtube") ? "youtube" : platformName.includes("twitch") ? "twitch" : "other";
+    const platformEmblem = platformClass === "youtube"
+      ? '<span class="platform-emblem youtube-emblem" title="YouTube" aria-label="YouTube">▶</span>'
+      : platformClass === "twitch"
+        ? '<span class="platform-emblem twitch-emblem" title="Twitch" aria-label="Twitch">T</span>'
+        : '<span class="platform-emblem other-emblem" title="Chat platform" aria-label="Chat platform">•</span>';
     const platform = settings.showPlatform
       ? `<span class="platform-tag">${escapeHTML(m.platform || "")}</span>`
       : "";
-    return `<article class="chat-message">${avatar}<div class="message-content"><div class="message-meta"><span class="username" style="color:${escapeHTML(role.color || "#fff")}">${escapeHTML(m.username || "Viewer")}</span>${badge}${platform}</div><div class="message-text">${escapeHTML(m.text || "")}</div></div></article>`;
+    return `<article class="chat-message">${avatar}<div class="message-content"><div class="message-meta"><span class="username" style="color:${escapeHTML(role.color || "#fff")}">${escapeHTML(m.username || "Viewer")}</span>${platformEmblem}${badge}${platform}</div><div class="message-text">${escapeHTML(m.text || "")}</div></div></article>`;
   }
 
   function contentKey(message) {
@@ -106,11 +113,24 @@ if (!projectId) {
 
   onValue(ref(db, `publicOverlays/${projectId}/messages`), snap => {
     const nextMessages = snap.val() || {};
+    const nextCount = Object.keys(nextMessages).length;
+    const previousCount = Object.keys(allMessages).length;
     allMessages = nextMessages;
     messagesReady = true;
 
     if (!initialRenderDone) {
       tryInitialRender();
+      return;
+    }
+
+    // A full clear removes the database node. Detect that separately from
+    // incoming messages so the browser source clears immediately without
+    // rebuilding the overlay during normal chat activity.
+    if (nextCount === 0 && (previousCount > 0 || chat.children.length > 0)) {
+      chat.replaceChildren();
+      seenMessageIds.clear();
+      seenMessageContent.clear();
+      latestMessageContent = null;
       return;
     }
 
